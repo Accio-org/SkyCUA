@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "skycua"
+version = "0.1.0.dev0"
+description = "SkyCUA research implementation for fast and slow GUI decisions"
+requires-python = ">=3.11"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+dependencies = ["Pillow>=10","jsonschema>=4","numpy>=1.26"]
+
+[project.optional-dependencies]
+inference = ["torch>=2.5", "torchvision", "transformers==5.27.1", "peft>=0.18", "accelerate", "safetensors", "tiktoken", "einops", "httpx"]
+train = ["skycua[inference]"]
+evaluation = ["skycua[serve]", "playwright>=1.48", "pyarrow>=16", "requests>=2.31"]
+tracking = ["wandb>=0.32"]
+test = ["skycua[train]", "skycua[serve]", "pytest>=8"]
+serve = ["skycua[inference]", "starlette>=1.0.1", "python-multipart>=0.0.20", "uvicorn>=0.30"]
+
+[project.scripts]
+skycua-serve = "skycua.serving.launch:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["skycua*"]
+
+[tool.setuptools.package-data]
+skycua = ["agent_venus_assets/*.json", "agent_venus_assets/*.txt"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src","."]

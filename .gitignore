@@ -1,0 +1,37 @@
+*
+!*/
+!.gitignore
+!*.py
+!*.md
+!LICENSE
+!pyproject.toml
+!constraints.txt
+!requirements-vllm.txt
+!configs/*.json
+/data/
+!src/skycua/agent_venus_assets/*.json
+!src/skycua/agent_venus_assets/system.txt
+**/.env*
+**/.venv/
+**/__pycache__/
+**/.pytest_cache/
+**/wandb/
+**/logs/
+**/models/
+**/checkpoints/
+**/build/
+**/dist/
+**/*.egg-info/
+**/private/
+
+# README visual assets
+!assets/
+!assets/*.svg
+!assets/demos/
+!assets/demos/*.webp
+
+# Project site published from docs/
+!docs/.nojekyll
+!docs/index.html
+!docs/assets/videos/**/*.mp4
+!docs/assets/videos/**/*.jpg

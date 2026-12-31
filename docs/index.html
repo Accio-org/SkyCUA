@@ -1,0 +1,3574 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <script>
+    // Resolve relative media and section links at either project URL.
+    if (/^https?:$/.test(location.protocol) && /\/skycua$/i.test(location.pathname)) {
+      history.replaceState(history.state, '', location.pathname + '/' + location.search + location.hash);
+    }
+  </script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SkyCUA: Towards Real-Time Computer-Use Agents</title>
+  <link rel="canonical" href="https://accio-org.github.io/SkyCUA" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 140 140'%3E%3Crect x='4' y='4' width='132' height='132' rx='28' fill='%23FAF9F6' stroke='%23E2E8F0' stroke-width='4'/%3E%3Cg transform='translate(8,16)'%3E%3Cpath d='M45.60 2.40 L121.80 2.40 L103.80 37.00 L74.60 37.00 L86.60 19.80 L33.60 47.80 L57.40 55.40 L50.20 64.80 L30.00 64.80 L13.20 48.20 L20.40 26.80 Z' fill='%23222122'/%3E%3Cpath d='M70.00 44.00 L93.80 44.00 L112.60 62.60 L104.80 85.20 L83.00 105.60 L2.40 105.60 L20.00 72.00 L45.00 72.00 L27.60 94.80 L90.40 55.40 L67.20 47.80 Z' fill='%23FF7000'/%3E%3C/g%3E%3C/svg%3E" />
+  <meta name="description" content="SkyCUA unifies one-pass fast actions with on-demand slow reasoning inside a single shared Vision-Language Model for real-time computer-use agents." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #faf9f6;
+      --surface: #ffffff;
+      --surface-subtle: #f2f1ec;
+      --surface-warm: #fffdf8;
+      --ink: #0f172a;
+      --ink-2: #334155;
+      --muted: #64748b;
+      --line: rgba(15, 23, 42, 0.085);
+      --line-strong: rgba(15, 23, 42, 0.15);
+
+      /* SkyCUA Dual-Speed Semantic Palette */
+      --fast: #0284c7;
+      --fast-bright: #0ea5e9;
+      --fast-bg: #f0f9ff;
+      --fast-border: rgba(2, 132, 199, 0.24);
+
+      --slow: #d97706;
+      --slow-bright: #f59e0b;
+      --slow-bg: #fffbeb;
+      --slow-border: rgba(217, 119, 6, 0.25);
+
+      --win: #059669;
+      --win-bg: #ecfdf5;
+      --win-border: rgba(5, 150, 105, 0.24);
+
+      --radius-sm: 10px;
+      --radius-md: 16px;
+      --radius-lg: 22px;
+      --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 14px 36px -16px rgba(15, 23, 42, 0.09);
+      --shadow-lift: 0 2px 8px rgba(15, 23, 42, 0.06), 0 24px 52px -18px rgba(15, 23, 42, 0.15);
+
+      --font-display: "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-mono: "JetBrains Mono", "SFMono-Regular", Menlo, Consolas, monospace;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html {
+      scroll-behavior: smooth;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 15.5px;
+      line-height: 1.62;
+    }
+
+    /* Clean airy top ambient wash + subtle architectural grid fade */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0 0 auto 0;
+      height: 620px;
+      background:
+        radial-gradient(56% 68% at 22% 0%, rgba(14, 165, 233, 0.085), transparent 72%),
+        radial-gradient(48% 60% at 82% 2%, rgba(245, 158, 11, 0.065), transparent 70%);
+      pointer-events: none;
+      z-index: -1;
+    }
+
+    a { color: inherit; text-decoration: none; }
+    img, video, svg { display: block; max-width: 100%; }
+    button { font-family: inherit; }
+
+    .container {
+      width: min(1140px, calc(100% - 40px));
+      margin-inline: auto;
+    }
+    .container-narrow {
+      width: min(860px, calc(100% - 40px));
+      margin-inline: auto;
+    }
+
+    /* Sticky Minimal Frosted Topbar */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: rgba(250, 249, 246, 0.80);
+      backdrop-filter: saturate(1.5) blur(14px);
+      -webkit-backdrop-filter: saturate(1.5) blur(14px);
+      border-bottom: 1px solid transparent;
+      transition: border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+    .topbar.scrolled {
+      border-bottom-color: var(--line);
+      box-shadow: 0 1px 10px rgba(15, 23, 42, 0.03);
+    }
+    .topbar-inner {
+      height: 58px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 0;
+      font-family: var(--font-display);
+      font-weight: 800;
+      font-size: 18.5px;
+      letter-spacing: -0.028em;
+      color: var(--ink);
+    }
+    .sky-s {
+      display: inline-block;
+      height: 0.747em;
+      width: auto;
+      vertical-align: -0.02em;
+      margin-right: 0.015em;
+      flex: none;
+    }
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .nav-links a {
+      font-size: 13.5px;
+      font-weight: 550;
+      color: var(--ink-2);
+      padding: 6px 13px;
+      border-radius: 999px;
+      transition: background 0.16s ease, color 0.16s ease;
+    }
+    .nav-links a:hover {
+      background: rgba(15, 23, 42, 0.055);
+      color: var(--ink);
+    }
+
+    /* Subtle Entry & Scroll Reveals */
+    .enter {
+      opacity: 0;
+      transform: translateY(14px);
+      animation: fadeUp 0.72s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .e1 { animation-delay: 0.04s; }
+    .e2 { animation-delay: 0.11s; }
+    .e3 { animation-delay: 0.18s; }
+    .e4 { animation-delay: 0.25s; }
+    .e5 { animation-delay: 0.32s; }
+    @keyframes fadeUp { to { opacity: 1; transform: none; } }
+
+    .reveal {
+      opacity: 0;
+      transform: translateY(18px);
+      transition: opacity 0.68s cubic-bezier(0.22, 1, 0.36, 1), transform 0.68s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .reveal.in { opacity: 1; transform: none; }
+
+    /* Hero */
+    .hero {
+      padding: 28px 0 42px;
+      text-align: center;
+    }
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 13px;
+      border-radius: 999px;
+      border: 1px solid var(--line-strong);
+      background: rgba(255, 255, 255, 0.88);
+      font-family: var(--font-mono);
+      font-size: 11.4px;
+      font-weight: 500;
+      color: var(--ink-2);
+      letter-spacing: 0.02em;
+      margin-bottom: 14px;
+    }
+    .eyebrow-pulse {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--fast-bright);
+      box-shadow: 0 0 0 4px rgba(14, 165, 233, 0.18);
+      animation: dotPulse 2.4s ease-in-out infinite;
+    }
+    @keyframes dotPulse {
+      0%, 100% { box-shadow: 0 0 0 4px rgba(14, 165, 233, 0.22); }
+      50% { box-shadow: 0 0 0 7px rgba(14, 165, 233, 0.05); }
+    }
+    h1.hero-title {
+      margin: 0 auto 14px;
+      max-width: 920px;
+      font-family: var(--font-display);
+      font-weight: 800;
+      letter-spacing: -0.038em;
+      color: var(--ink);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+    .hero-brand-line {
+      font-size: clamp(2.8rem, 5.6vw, 4.35rem);
+      line-height: 1.0;
+      letter-spacing: -0.042em;
+      white-space: nowrap;
+    }
+    .hero-tagline-line {
+      font-size: clamp(1.32rem, 2.5vw, 2.02rem);
+      line-height: 1.18;
+      font-weight: 750;
+      letter-spacing: -0.028em;
+      color: var(--ink);
+    }
+    h1.hero-title .accent-word {
+      background: linear-gradient(112deg, #0369a1 0%, #0ea5e9 55%, #d97706 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    .hero-sub {
+      margin: 0 auto 14px;
+      max-width: 740px;
+      font-size: clamp(0.96rem, 1.3vw, 1.07rem);
+      line-height: 1.56;
+      color: var(--ink-2);
+    }
+    .hero-sub strong { color: var(--ink); font-weight: 650; }
+    .authors {
+      font-size: 14px;
+      line-height: 1.65;
+      color: var(--ink-2);
+      max-width: 880px;
+      margin: 0 auto 6px;
+    }
+    .authors span.author-name {
+      display: inline-block;
+      margin: 0 7px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+    .authors sup, .affiliations sup, .author-notes sup {
+      font-size: 0.72em;
+      color: var(--fast);
+      font-weight: 650;
+      margin-left: 1px;
+    }
+    .affiliations {
+      font-size: 12.6px;
+      line-height: 1.55;
+      color: var(--muted);
+      max-width: 860px;
+      margin: 0 auto 4px;
+    }
+    .affiliations span {
+      display: inline-block;
+      margin: 0 9px;
+    }
+    .author-notes {
+      font-size: 11.8px;
+      color: var(--muted-2);
+      margin-bottom: 18px;
+    }
+
+    .cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 9px;
+      margin-bottom: 24px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      height: 38px;
+      padding: 0 16px;
+      border-radius: 999px;
+      font-size: 13.3px;
+      font-weight: 600;
+      border: 1px solid var(--line-strong);
+      background: var(--surface);
+      color: var(--ink);
+      transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease, background 0.16s ease;
+      cursor: pointer;
+    }
+    .btn:hover {
+      transform: translateY(-1.5px);
+      box-shadow: var(--shadow-card);
+      border-color: rgba(15, 23, 42, 0.28);
+    }
+    .btn-primary {
+      background: var(--ink);
+      color: #ffffff;
+      border-color: var(--ink);
+    }
+    .btn-primary:hover {
+      background: #1e293b;
+      border-color: #1e293b;
+    }
+    .btn-ghost {
+      background: transparent;
+      border-color: var(--line);
+      color: var(--ink-2);
+    }
+    .btn-ghost:hover {
+      background: var(--surface);
+      color: var(--ink);
+    }
+    .cta-sep {
+      width: 1px;
+      height: 20px;
+      background: var(--line-strong);
+      margin: 0 4px;
+      align-self: center;
+    }
+    @media (max-width: 640px) { .cta-sep { display: none; } }
+    .btn svg { width: 16px; height: 16px; flex: none; }
+
+    /* Opening Explosive N x N Synchronized 1x Cinema Wall */
+    .wall-shell {
+      width: min(1340px, calc(100% - 32px));
+      margin: 0 auto 24px;
+    }
+    .hero-wall {
+      background: #060910;
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      border: 1px solid rgba(15, 23, 42, 0.22);
+      box-shadow: 0 30px 72px -24px rgba(15, 23, 42, 0.36), 0 0 0 1px rgba(56, 189, 248, 0.16);
+      text-align: left;
+    }
+    .wall-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding: 11px 16px;
+      background: linear-gradient(90deg, rgba(14, 165, 233, 0.08) 0%, rgba(255, 255, 255, 0.025) 55%, rgba(245, 158, 11, 0.06) 100%);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      color: #e2e8f0;
+      font-size: 13px;
+    }
+    .wall-bar-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .wall-title {
+      font-family: var(--font-display);
+      font-weight: 750;
+      font-size: 13.5px;
+      letter-spacing: -0.01em;
+      color: #f8fafc;
+    }
+    .wall-sub {
+      font-family: var(--font-mono);
+      font-size: 11.2px;
+      color: #94a3b8;
+    }
+    .live-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #38bdf8;
+      box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.24);
+      flex: none;
+    }
+    .wall-controls {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .wall-seg {
+      display: inline-flex;
+      padding: 3px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      gap: 3px;
+    }
+    .wall-seg-btn {
+      border: none;
+      background: transparent;
+      color: #94a3b8;
+      font-family: var(--font-mono);
+      font-size: 11.2px;
+      font-weight: 600;
+      padding: 4px 11px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+    .wall-seg-btn:hover { color: #f8fafc; }
+    .wall-seg-btn.active {
+      background: #38bdf8;
+      color: #06121f;
+    }
+    .sync-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.06);
+      color: #e2e8f0;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+    .sync-btn:hover {
+      background: rgba(255, 255, 255, 0.15);
+      border-color: rgba(56, 189, 248, 0.5);
+      color: #ffffff;
+    }
+
+    .wall-group-label {
+      grid-column: 1 / -1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 4px 6px 2px;
+      font-family: var(--font-mono);
+      font-size: 10.8px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #7dd3fc;
+    }
+    .wall-group-label.native {
+      margin-top: 6px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      color: #fbbf24;
+    }
+    .wall-group-label span.sub {
+      font-weight: 500;
+      letter-spacing: 0.02em;
+      text-transform: none;
+      color: #64748b;
+    }
+    .wall-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      padding: 10px 12px 12px;
+      background: #060910;
+    }
+    .wall-grid.mode-2x2 {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      padding: 12px 14px 14px;
+    }
+    .wall-grid.mode-2x2 .wall-tile:not([data-top4="1"]) {
+      display: none;
+    }
+    .wall-tile {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      background: #0b101b;
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      border-radius: 12px;
+      overflow: hidden;
+      cursor: pointer;
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease, filter 0.24s ease, border-color 0.22s ease, box-shadow 0.24s ease;
+    }
+    .wall-grid:has(.wall-tile:hover) .wall-tile:not(:hover) {
+      opacity: 0.44;
+      filter: saturate(0.72);
+      transform: scale(0.992);
+    }
+    .wall-tile:hover {
+      transform: translateY(-3px) scale(1.008);
+      border-color: rgba(56, 189, 248, 0.85);
+      box-shadow: 0 18px 40px -10px rgba(14, 165, 233, 0.48), 0 0 0 1px rgba(56, 189, 248, 0.32);
+      z-index: 2;
+    }
+    .tile-media {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 2.48 / 1;
+      background: #000000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    .tile-media.skydive-ratio {
+      aspect-ratio: 1.82 / 1;
+    }
+    .wall-grid.mode-2x2 .tile-media {
+      aspect-ratio: 2.46 / 1;
+    }
+    .wall-grid.mode-2x2 .tile-media.skydive-ratio {
+      aspect-ratio: 1.82 / 1;
+    }
+    .tile-media.light-mat {
+      background: var(--surface-warm);
+    }
+    .tile-media video {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      pointer-events: none;
+    }
+    .tile-hd-tag {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(6, 9, 16, 0.78);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      color: #e0f2fe;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 600;
+      opacity: 0;
+      transform: translateY(-2px);
+      transition: opacity 0.18s ease, transform 0.18s ease;
+      pointer-events: none;
+    }
+    .wall-tile:hover .tile-hd-tag {
+      opacity: 1;
+      transform: none;
+    }
+    .tile-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 11px;
+      background: #0c1220;
+      border-top: 1px solid rgba(255, 255, 255, 0.07);
+    }
+    .tile-meta {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+    .tile-name {
+      font-family: var(--font-display);
+      font-size: 12.6px;
+      font-weight: 700;
+      color: #f8fafc;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .tile-sub {
+      font-size: 11px;
+      color: #94a3b8;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .tile-badge {
+      flex: none;
+      padding: 2.5px 8px;
+      border-radius: 999px;
+      font-family: var(--font-mono);
+      font-size: 10.6px;
+      font-weight: 650;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .tile-badge.win {
+      background: rgba(16, 185, 129, 0.16);
+      color: #6ee7b7;
+      border: 1px solid rgba(16, 185, 129, 0.34);
+    }
+    .tile-badge.fast {
+      background: rgba(56, 189, 248, 0.15);
+      color: #7dd3fc;
+      border: 1px solid rgba(56, 189, 248, 0.32);
+    }
+
+    .wall-foot {
+      padding: 10px 16px;
+      background: rgba(255, 255, 255, 0.025);
+      border-top: 1px solid rgba(255, 255, 255, 0.07);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-size: 12.4px;
+      color: #cbd5e1;
+    }
+    .wall-foot strong { color: #ffffff; }
+
+    .expand-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+    .expand-btn.dark {
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(255, 255, 255, 0.08);
+      color: #f8fafc;
+    }
+    .expand-btn.dark:hover {
+      background: rgba(255, 255, 255, 0.18);
+      border-color: rgba(255, 255, 255, 0.38);
+    }
+    .expand-btn.light {
+      border: 1px solid var(--line-strong);
+      background: var(--surface);
+      color: var(--ink-2);
+    }
+    .expand-btn.light:hover {
+      border-color: var(--fast);
+      color: var(--fast);
+      background: var(--fast-bg);
+    }
+
+    /* 4-Cell Editorial Metric Ribbon */
+    .stat-ribbon {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-card);
+      overflow: hidden;
+      text-align: left;
+    }
+    .stat-cell {
+      padding: 19px 22px;
+      border-right: 1px solid var(--line);
+      transition: background 0.18s ease;
+    }
+    .stat-cell:hover { background: rgba(15, 23, 42, 0.014); }
+    .stat-cell:last-child { border-right: none; }
+    .stat-num {
+      font-family: var(--font-display);
+      font-size: 25px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.15;
+      margin-bottom: 5px;
+    }
+    .stat-num.fast { color: var(--fast); }
+    .stat-num.win { color: var(--win); }
+    .stat-label {
+      font-size: 12.4px;
+      line-height: 1.45;
+      color: var(--muted);
+    }
+
+    /* Section Scaffolding */
+    section.block {
+      padding: 64px 0;
+      border-top: 1px solid var(--line);
+      scroll-margin-top: 84px;
+    }
+    .sec-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 24px;
+      margin-bottom: 26px;
+      flex-wrap: wrap;
+    }
+    .sec-kicker {
+      font-family: var(--font-mono);
+      font-size: 11.8px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--fast);
+      margin-bottom: 6px;
+    }
+    .sec-kicker.amber { color: var(--slow); }
+    h2.sec-title {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: clamp(1.55rem, 2.7vw, 2.15rem);
+      font-weight: 800;
+      letter-spacing: -0.032em;
+      line-height: 1.16;
+      color: var(--ink);
+    }
+    .sec-desc {
+      margin: 9px 0 0;
+      max-width: 680px;
+      color: var(--ink-2);
+      font-size: 15px;
+    }
+
+    /* Shared Pills */
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-family: var(--font-mono);
+      font-size: 11.4px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .pill-fast { background: var(--fast-bg); color: var(--fast); border: 1px solid var(--fast-border); }
+    .pill-slow { background: var(--slow-bg); color: var(--slow); border: 1px solid var(--slow-border); }
+    .pill-win { background: var(--win-bg); color: var(--win); border: 1px solid var(--win-border); }
+    .pill-neutral { background: var(--surface-subtle); color: var(--ink-2); border: 1px solid var(--line); }
+
+    /* Unified All-in-One Cinema Hub (vs. Skydive, Desktop, Web, Mobile, Games) */
+    .hub-head {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+    .tabs-bar {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      width: 100%;
+      gap: 6px;
+      padding: 5px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+    }
+    .tab-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      border: none;
+      background: transparent;
+      color: var(--ink-2);
+      font-size: 14.4px;
+      font-weight: 650;
+      padding: 11px 14px;
+      border-radius: 10px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+    }
+    .tab-btn svg { width: 16px; height: 16px; opacity: 0.82; flex: none; }
+    .tab-btn:hover { color: var(--ink); background: rgba(255, 255, 255, 0.55); }
+    .tab-btn.active {
+      background: var(--surface);
+      color: var(--ink);
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.10);
+    }
+    .tab-count {
+      font-family: var(--font-mono);
+      font-size: 11.4px;
+      font-weight: 650;
+      color: var(--muted);
+      background: rgba(15, 23, 42, 0.06);
+      padding: 2px 7px;
+      border-radius: 999px;
+    }
+    .tab-btn.active .tab-count {
+      color: var(--fast);
+      background: var(--fast-bg);
+    }
+
+    .cinema-stage {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 340px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-card);
+      overflow: hidden;
+    }
+    .cinema-main {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+    .cinema-video-wrap {
+      flex: 1;
+      background: var(--surface-warm);
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 360px;
+      transition: background 0.25s ease;
+    }
+    .cinema-video-wrap.dark-mat {
+      background: #000000;
+      border-bottom-color: rgba(255, 255, 255, 0.08);
+    }
+    .cinema-video-wrap video {
+      width: 100%;
+      height: auto;
+      max-height: 465px;
+      object-fit: contain;
+      background: transparent;
+      cursor: zoom-in;
+    }
+    .cinema-video-wrap.portrait video {
+      max-width: 680px;
+      max-height: 465px;
+    }
+    .cinema-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding: 14px 20px;
+    }
+    .cinema-bar-left {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .cinema-clip-title {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 17px;
+      font-weight: 750;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+    }
+    .cinema-clip-desc {
+      margin: 0;
+      font-size: 13.4px;
+      color: var(--muted);
+    }
+    .cinema-bar-right {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .chip-row {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      align-items: center;
+    }
+    .nav-arrow {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 999px;
+      border: 1px solid var(--line-strong);
+      background: var(--surface);
+      color: var(--ink-2);
+      font-size: 13px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .nav-arrow:hover {
+      border-color: var(--fast);
+      color: var(--fast);
+      background: var(--fast-bg);
+    }
+
+    /* Right-Hand Vertical Playlist Rail (Full-Height Fill + 27B/9B Switcher) */
+    .filmstrip-dock {
+      display: flex;
+      flex-direction: column;
+      justify-content: stretch;
+      gap: 10px;
+      padding: 12px;
+      height: 100%;
+      background: var(--surface-subtle);
+      border-left: 1px solid var(--line);
+    }
+    .scale-switch {
+      flex: none;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 4px;
+      padding: 4px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+    }
+    .scale-switch.hidden { display: none; }
+    .scale-btn {
+      border: none;
+      background: transparent;
+      color: var(--ink-2);
+      font-family: var(--font-display);
+      font-size: 12.6px;
+      font-weight: 700;
+      padding: 6px 8px;
+      border-radius: 7px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .scale-btn:hover { color: var(--ink); }
+    .scale-btn.active {
+      background: var(--ink);
+      color: #ffffff;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.14);
+    }
+    .scale-btn.active[data-scale="27b"] { background: #059669; }
+    .scale-btn.active[data-scale="9b"] { background: var(--fast); }
+    .scale-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: currentColor;
+      opacity: 0.78;
+    }
+    .filmstrip-list {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: stretch;
+      gap: 10px;
+    }
+    .thumb-card {
+      flex: 1 1 0;
+      min-height: 0;
+      text-align: left;
+      padding: 10px 12px 10px 10px;
+      border-radius: 12px;
+      border: 1.5px solid var(--line);
+      background: var(--surface);
+      cursor: pointer;
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      gap: 12px;
+      transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+    }
+    .thumb-card:hover {
+      transform: translateX(2px);
+      border-color: rgba(5, 150, 105, 0.45);
+      box-shadow: 0 8px 18px -12px rgba(15, 23, 42, 0.24);
+    }
+    .thumb-card.active,
+    .thumb-card.rescue.active {
+      border-color: var(--win);
+      background: var(--win-bg);
+      box-shadow: 0 8px 20px -12px rgba(5, 150, 105, 0.34);
+    }
+    .thumb-frame {
+      width: 142px;
+      flex: none;
+      aspect-ratio: 16 / 9;
+      border-radius: 8px;
+      overflow: hidden;
+      background: var(--surface-warm);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid rgba(15, 23, 42, 0.06);
+    }
+    .filmstrip-dock.cols-3 .thumb-frame {
+      width: 154px;
+    }
+    .thumb-frame.dark { background: #000000; border-color: rgba(255, 255, 255, 0.08); }
+    .thumb-frame img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+    .thumb-meta {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 8px;
+      padding: 0;
+    }
+    .thumb-title {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-family: var(--font-display);
+      font-size: 14.2px;
+      font-weight: 720;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+    }
+    .clip-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--win); }
+    .clip-dot.fast,
+    .clip-dot.slow,
+    .clip-dot.win { background: var(--win); }
+    .thumb-badge,
+    .thumb-card.rescue .thumb-badge {
+      flex: none;
+      font-family: var(--font-mono);
+      font-size: 11.6px;
+      font-weight: 680;
+      color: var(--win);
+      background: rgba(5, 150, 105, 0.10);
+      padding: 3px 9px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    /* Act III: Living Animated Figure 2 (Four-Stage Shared-Backbone Pipeline) */
+    .stage-theatre {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-card);
+      overflow: hidden;
+    }
+    .fig2-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 12px 18px;
+      background: var(--surface-subtle);
+      border-bottom: 1px solid var(--line);
+    }
+    .fig2-right {
+      display: inline-flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    .fig2-legend {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    .f2-key {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .f2-swatch-bar {
+      width: 16px;
+      height: 8px;
+      border-radius: 3px;
+      background: #E4F1FB;
+      border: 1.4px solid #60A5FA;
+      display: inline-block;
+    }
+    .f2-swatch-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #F97316;
+      display: inline-block;
+    }
+    .fig2-pills {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      padding: 4px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 999px;
+    }
+    .fig2-pill {
+      border: none;
+      background: transparent;
+      color: var(--ink-2);
+      font-family: var(--font-display);
+      font-size: 12.8px;
+      font-weight: 650;
+      padding: 6px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+    .fig2-pill:hover { color: var(--ink); }
+    .fig2-pill.active {
+      background: var(--ink);
+      color: #ffffff;
+    }
+    .fig2-pill.active[data-f2-btn="1"],
+    .fig2-pill.active[data-f2-btn="2"] { background: var(--fast); }
+    .fig2-pill.active[data-f2-btn="3"] { background: var(--slow); }
+    .fig2-pill.active[data-f2-btn="4"] { background: var(--win); }
+
+    .stage-auto-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border: 1px solid var(--line-strong);
+      background: var(--surface);
+      color: var(--ink-2);
+      font-family: var(--font-mono);
+      font-size: 11.4px;
+      font-weight: 650;
+      padding: 5px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+    .stage-auto-btn.playing {
+      background: var(--ink);
+      color: #ffffff;
+      border-color: var(--ink);
+    }
+    .stage-auto-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--muted-2);
+    }
+    .stage-auto-btn.playing .stage-auto-dot {
+      background: #38bdf8;
+      animation: eyebrowPulse 1.6s ease-in-out infinite;
+    }
+
+    .fig2-wrap {
+      padding: 16px 18px 14px;
+      background: #ffffff;
+    }
+    .f2-stage {
+      cursor: pointer;
+      transition: opacity 0.38s ease;
+    }
+    .f2-bead {
+      opacity: 0;
+      transition: opacity 0.3s ease;
+    }
+    #fig2-svg[data-focus="all"] .f2-stage { opacity: 1; }
+    #fig2-svg[data-focus="all"] .f2-bead { opacity: 0.92; }
+    #fig2-svg[data-focus="1"] .f2-stage:not([data-f2="1"]),
+    #fig2-svg[data-focus="2"] .f2-stage:not([data-f2="2"]),
+    #fig2-svg[data-focus="3"] .f2-stage:not([data-f2="3"]),
+    #fig2-svg[data-focus="4"] .f2-stage:not([data-f2="4"]) { opacity: 0.24; }
+    #fig2-svg[data-focus="1"] .f2-stage[data-f2="1"] .f2-bead,
+    #fig2-svg[data-focus="2"] .f2-stage[data-f2="2"] .f2-bead,
+    #fig2-svg[data-focus="3"] .f2-stage[data-f2="3"] .f2-bead,
+    #fig2-svg[data-focus="4"] .f2-stage[data-f2="4"] .f2-bead { opacity: 1; }
+    .f2-stage:hover { opacity: 1 !important; }
+
+    /* SVG Flow & Pulse Animations */
+    .flow-line {
+      stroke-dasharray: 7 5;
+      animation: flowDash 1.15s linear infinite;
+    }
+    @keyframes flowDash {
+      to { stroke-dashoffset: -24; }
+    }
+    .click-ring {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: ringExpand 1.55s cubic-bezier(0.2, 0.8, 0.2, 1) infinite;
+    }
+    @keyframes ringExpand {
+      0% { transform: scale(0.35); opacity: 0.95; }
+      100% { transform: scale(2.2); opacity: 0; }
+    }
+    .pulse-soft {
+      animation: softPulse 2.0s ease-in-out infinite;
+    }
+    @keyframes softPulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.55; }
+    }
+
+    /* Live Speed Race Strip inside Method */
+    .speed-race {
+      padding: 14px 20px 16px;
+      border-top: 1px solid var(--line);
+      background: var(--surface-subtle);
+    }
+    .race-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--ink-2);
+    }
+    .race-rows { display: flex; flex-direction: column; gap: 8px; }
+    .race-row {
+      display: grid;
+      grid-template-columns: 168px 1fr 122px;
+      gap: 12px;
+      align-items: center;
+      font-size: 12.4px;
+    }
+    .race-name { font-weight: 600; color: var(--ink); }
+    .race-track {
+      height: 10px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.08);
+      overflow: hidden;
+    }
+    .race-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+    }
+    .race-fill.sky { background: linear-gradient(90deg, #0284c7, #38bdf8); }
+    .race-fill.nat { background: linear-gradient(90deg, #94a3b8, #cbd5e1); }
+    .race-val {
+      font-family: var(--font-mono);
+      font-size: 11.8px;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      color: var(--muted);
+    }
+    .race-val.fast { color: var(--fast); font-weight: 650; }
+    .diagram-caption {
+      margin: 14px 4px 0;
+      font-size: 13.3px;
+      color: var(--muted);
+      line-height: 1.55;
+    }
+
+    /* Live Episode Trajectory Playhead Card */
+    .traj-card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-card);
+      padding: 20px 24px 20px;
+      margin-bottom: 22px;
+    }
+    .traj-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    .traj-top h3 {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 16px;
+      font-weight: 750;
+      letter-spacing: -0.018em;
+    }
+    .traj-sub {
+      margin: 3px 0 0;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .pillar-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+    .pillar {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      padding: 20px 20px 22px;
+      box-shadow: var(--shadow-card);
+      transition: transform 0.18s ease, box-shadow 0.18s ease;
+    }
+    .pillar:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-lift);
+    }
+    .pillar-num {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--fast);
+      margin-bottom: 8px;
+    }
+    .pillar.amber .pillar-num { color: var(--slow); }
+    .pillar.emerald .pillar-num { color: var(--win); }
+    .pillar h3 {
+      margin: 0 0 7px;
+      font-family: var(--font-display);
+      font-size: 16px;
+      font-weight: 740;
+      letter-spacing: -0.018em;
+    }
+    .pillar p {
+      margin: 0;
+      font-size: 13.8px;
+      color: var(--ink-2);
+      line-height: 1.58;
+    }
+
+    /* Act IV: Results Charts & Academic Booktabs Table */
+    .charts-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+      margin-bottom: 24px;
+    }
+    .chart-card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      padding: 20px 22px 16px;
+      box-shadow: var(--shadow-card);
+    }
+    .chart-title {
+      margin: 0 0 12px;
+      font-family: var(--font-display);
+      font-size: 15.5px;
+      font-weight: 740;
+      letter-spacing: -0.015em;
+    }
+    .chart-sub {
+      margin: 0 0 14px;
+      font-size: 12.6px;
+      color: var(--muted);
+    }
+    .legend {
+      display: inline-flex;
+      gap: 14px;
+      font-size: 12px;
+      color: var(--ink-2);
+      margin-bottom: 10px;
+    }
+    .legend span { display: inline-flex; align-items: center; gap: 6px; }
+    .swatch { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+
+    /* Animated Chart Bars */
+    .anim-bar {
+      transform-box: fill-box;
+      transform-origin: left center;
+      transform: scaleX(0);
+      transition: transform 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .charts-grid.in .anim-bar,
+    .res-panel.active .anim-bar { transform: scaleX(1); }
+
+    /* Interactive Speed-Accuracy Quadrant (Paper Figure 4) */
+    .quad-card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-lg);
+      padding: 18px 22px 14px;
+      margin-bottom: 24px;
+      box-shadow: var(--shadow-card);
+    }
+    .quad-head {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .quad-head-left {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px 16px;
+      flex-wrap: wrap;
+    }
+    .quad-head h3 {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 16px;
+      font-weight: 750;
+      letter-spacing: -0.018em;
+      color: var(--ink);
+    }
+    .quad-legend {
+      display: inline-flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      font-size: 12px;
+      color: var(--ink-2);
+    }
+    .quad-legend span {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .q-sym-diamond {
+      width: 8px;
+      height: 8px;
+      background: #0284c7;
+      transform: rotate(45deg);
+      display: inline-block;
+      border-radius: 1px;
+    }
+    .q-sym-circle {
+      width: 8px;
+      height: 8px;
+      background: #0ea5e9;
+      border-radius: 50%;
+      display: inline-block;
+    }
+    .q-sym-origin {
+      width: 9px;
+      height: 9px;
+      border: 2px solid #ea580c;
+      border-radius: 50%;
+      background: #ffffff;
+      display: inline-block;
+    }
+    .quad-readout {
+      font-family: var(--font-mono);
+      font-size: 11.6px;
+      line-height: 1.4;
+      color: var(--ink-2);
+      background: var(--surface-subtle);
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 4px 12px;
+      align-self: flex-start;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+      font-variant-numeric: tabular-nums;
+      transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+    }
+    .quad-readout.win {
+      background: var(--win-bg);
+      border-color: rgba(5, 150, 105, 0.28);
+      color: #065f46;
+    }
+    .quad-readout.warn {
+      background: #fff7ed;
+      border-color: rgba(234, 88, 12, 0.28);
+      color: #9a3412;
+    }
+    .quad-svg {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+    .quad-item {
+      cursor: pointer;
+      transition: opacity 0.18s ease;
+    }
+    .quad-svg.has-hover .quad-item { opacity: 0.26; }
+    .quad-svg.has-hover .quad-item.is-hot { opacity: 1; }
+    .quad-item .q-ring {
+      opacity: 0;
+      transition: opacity 0.18s ease;
+    }
+    .quad-item.is-hot .q-ring { opacity: 1; }
+
+    /* Results Model Switcher & Cards */
+    .res-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+    }
+    .res-tabs {
+      display: inline-flex;
+      gap: 4px;
+      padding: 4px;
+      background: rgba(15, 23, 42, 0.045);
+      border: 1px solid var(--line);
+      border-radius: 999px;
+    }
+    .res-tab {
+      border: 0;
+      background: transparent;
+      color: var(--ink-2);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 620;
+      padding: 6px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+    }
+    .res-tab:hover { color: var(--ink); }
+    .res-tab.active {
+      background: var(--surface);
+      color: var(--ink);
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+    }
+    .res-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--fast);
+    }
+    .res-dot.win { background: var(--win); }
+    .res-panel { display: none; }
+    .res-panel.active { display: block; animation: fadeInPanel 0.24s ease; }
+    .res-panel + .res-panel.active { margin-top: 28px; }
+    @keyframes fadeInPanel {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .model-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding: 13px 18px;
+      margin-bottom: 18px;
+      background: linear-gradient(90deg, #f8fafc 0%, #ffffff 100%);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+    }
+    .model-banner-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .model-tag {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      padding: 3px 9px;
+      border-radius: 999px;
+      white-space: nowrap;
+      flex-shrink: 0;
+      background: var(--fast-bg);
+      color: var(--fast);
+      border: 1px solid var(--fast-border);
+    }
+    .model-tag.open {
+      background: var(--win-bg);
+      color: var(--win);
+      border-color: rgba(5, 150, 105, 0.25);
+    }
+    .model-banner h3 {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 16px;
+      font-weight: 750;
+      color: var(--ink);
+    }
+    .model-banner-meta {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .tbl-badge {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 11.8px;
+      font-weight: 650;
+      padding: 2px 8px;
+      border-radius: 999px;
+      line-height: 1.45;
+    }
+    .tbl-badge.pos { background: #ecfdf5; color: #047857; }
+    .tbl-badge.neu { background: #f1f5f9; color: #475569; }
+    /* Collapsible Real-Time 3-Card Grid */
+    .rt-collapse {
+      margin-top: 22px;
+    }
+    .rt-collapse > summary {
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding: 13px 18px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-card);
+      cursor: pointer;
+      user-select: none;
+      transition: border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+    }
+    .rt-collapse > summary::-webkit-details-marker { display: none; }
+    .rt-collapse > summary:hover {
+      border-color: rgba(2, 132, 199, 0.35);
+      box-shadow: var(--shadow-lift);
+    }
+    .rt-collapse[open] > summary {
+      border-color: rgba(2, 132, 199, 0.28);
+      background: linear-gradient(90deg, #f8fafc 0%, #ffffff 100%);
+    }
+    .rt-sum-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .rt-sum-title {
+      font-family: var(--font-display);
+      font-size: 15px;
+      font-weight: 750;
+      color: var(--ink);
+      letter-spacing: -0.015em;
+    }
+    .rt-sum-sub {
+      font-family: var(--font-mono);
+      font-size: 11.8px;
+      color: var(--muted);
+    }
+    .rt-sum-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--font-mono);
+      font-size: 11.8px;
+      font-weight: 650;
+      color: var(--fast);
+      background: var(--fast-bg);
+      border: 1px solid var(--fast-border);
+      padding: 4px 11px;
+      border-radius: 999px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .rt-sum-toggle svg {
+      width: 13px;
+      height: 13px;
+      transition: transform 0.2s ease;
+    }
+    .rt-collapse[open] .rt-sum-toggle svg { transform: rotate(180deg); }
+    .rt-sum-toggle .lbl-open { display: none; }
+    .rt-collapse[open] .rt-sum-toggle .lbl-closed { display: none; }
+    .rt-collapse[open] .rt-sum-toggle .lbl-open { display: inline; }
+
+    /* Real-Time 3-Card Visual Chart Grid */
+    .rt-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+      margin-top: 14px;
+    }
+    .rt-collapse[open] .rt-grid .anim-bar { transform: scaleX(1); }
+    .rt-card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      padding: 18px 20px 16px;
+      box-shadow: var(--shadow-card);
+    }
+    .rt-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .rt-card h3 {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 14.5px;
+      font-weight: 750;
+      color: var(--ink);
+      letter-spacing: -0.015em;
+    }
+    .rt-card .chart-sub { margin-bottom: 12px; font-size: 12px; }
+    .rt-grid.in .anim-bar { transform: scaleX(1); }
+    @media (max-width: 1024px) {
+      .rt-grid { grid-template-columns: 1fr; }
+    }
+
+    /* Booktabs Table */
+    .table-card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      padding: 20px 24px 18px;
+      box-shadow: var(--shadow-card);
+      overflow-x: auto;
+    }
+    table.booktabs {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.8px;
+      font-variant-numeric: tabular-nums;
+      min-width: 700px;
+    }
+    table.booktabs thead tr {
+      border-top: 2px solid var(--ink);
+      border-bottom: 1px solid var(--ink);
+    }
+    table.booktabs th {
+      text-align: left;
+      padding: 10px 12px;
+      font-weight: 700;
+      color: var(--ink);
+      font-size: 12.6px;
+      white-space: nowrap;
+    }
+    table.booktabs th.num, table.booktabs td.num { text-align: right; white-space: nowrap; }
+    .sub-note {
+      display: block;
+      font-size: 11.3px;
+      font-weight: 450;
+      color: #94a3b8;
+      line-height: 1.3;
+      margin-top: 2px;
+    }
+    table.booktabs td {
+      padding: 10px 12px;
+      border-bottom: 1px solid rgba(15, 23, 42, 0.055);
+      color: var(--ink-2);
+    }
+    table.booktabs tbody tr:hover td { background: rgba(2, 132, 199, 0.028); }
+    table.booktabs tbody tr:last-child { border-bottom: 2px solid var(--ink); }
+    table.booktabs tbody tr.group-sep td { border-top: 1px solid rgba(15, 23, 42, 0.16); }
+    .val-win { color: var(--ink); font-weight: 700; }
+    .delta-pos { color: var(--win); font-weight: 650; }
+    .delta-fast { color: var(--fast); font-weight: 650; }
+    .table-note {
+      margin: 14px 0 0;
+      font-size: 12.4px;
+      line-height: 1.56;
+      color: var(--muted);
+    }
+
+    /* BibTeX */
+    .bib-card {
+      position: relative;
+      background: #0f172a;
+      color: #e2e8f0;
+      border-radius: var(--radius-md);
+      padding: 20px 24px;
+      font-family: var(--font-mono);
+      font-size: 12.8px;
+      line-height: 1.65;
+      overflow-x: auto;
+      box-shadow: var(--shadow-card);
+    }
+    .bib-card pre { margin: 0; white-space: pre; }
+    .copy-btn {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.08);
+      color: #f8fafc;
+      font-size: 12.2px;
+      font-weight: 600;
+      padding: 5px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+    .copy-btn:hover { background: rgba(255, 255, 255, 0.18); }
+
+    /* HD Video Lightbox */
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(8, 12, 20, 0.88);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease;
+    }
+    .lightbox.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .lb-inner {
+      width: min(1440px, 94vw);
+      background: #0b111c;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 18px;
+      overflow: hidden;
+      box-shadow: 0 32px 80px rgba(0, 0, 0, 0.55);
+    }
+    .lb-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 11px 18px;
+      background: rgba(255, 255, 255, 0.04);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      color: #e2e8f0;
+      font-size: 13.5px;
+      font-weight: 600;
+    }
+    .lb-close {
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.08);
+      color: #f8fafc;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      padding: 4px 11px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    .lb-close:hover { background: rgba(255, 255, 255, 0.2); }
+    .lb-video {
+      width: 100%;
+      max-height: 82vh;
+      object-fit: contain;
+      background: #000000;
+    }
+
+    footer {
+      border-top: 1px solid var(--line);
+      padding: 32px 0 50px;
+      color: var(--muted);
+      font-size: 13.2px;
+    }
+    .footer-inner {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .enter, .reveal { animation: none; opacity: 1; transform: none; transition: none; }
+      .flow-line, .click-ring, .eyebrow-pulse { animation: none; }
+      .anim-bar { transform: scaleX(1); transition: none; }
+    }
+    @media (max-width: 960px) {
+      .wall-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .stat-ribbon { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .stat-cell:nth-child(2) { border-right: none; }
+      .stat-cell:nth-child(1), .stat-cell:nth-child(2) { border-bottom: 1px solid var(--line); }
+      .cinema-stage { grid-template-columns: 1fr; }
+      .filmstrip-dock { height: auto; border-left: none; border-top: 1px solid var(--line); }
+      .filmstrip-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .thumb-card { flex: initial; }
+      .thumb-frame, .filmstrip-dock.cols-3 .thumb-frame { width: 112px; }
+      .pillar-grid, .charts-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 640px) {
+      .container, .container-narrow, .wall-shell { width: calc(100% - 24px); }
+      .nav-links { display: none; }
+      .hero { padding-top: 22px; }
+      .eyebrow { font-size: 10.4px; padding: 4px 11px; white-space: nowrap; }
+      .tabs-bar { display: flex; flex-wrap: wrap; }
+      .tab-btn { flex: 1 1 auto; padding: 8px 10px; font-size: 12.6px; }
+      .wall-grid, .wall-grid.mode-2x2 { grid-template-columns: 1fr; }
+      .stat-ribbon { grid-template-columns: 1fr; }
+      .stat-cell { border-right: none; border-bottom: 1px solid var(--line); }
+      .stat-cell:last-child { border-bottom: none; }
+      .filmstrip-dock { padding: 10px; gap: 8px; }
+      .filmstrip-list { grid-template-columns: 1fr; gap: 8px; }
+      .cinema-bar { padding: 13px 15px; }
+      .race-row { grid-template-columns: 118px 1fr 90px; gap: 8px; }
+      .diagram-card, .table-card { padding: 16px; }
+      .fig2-pills { border-radius: 14px; }
+      .fig2-legend { display: none; }
+      .fig2-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; padding: 12px; }
+      #fig2-svg { min-width: 780px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Minimal Frosted Topbar -->
+  <header class="topbar" id="topbar">
+    <div class="container topbar-inner">
+      <a href="#top" class="brand" aria-label="SkyCUA">
+        <svg class="sky-s" viewBox="0 0 124.4 108" fill="none" aria-hidden="true">
+          <path d="M45.60 2.40 L121.80 2.40 L103.80 37.00 L74.60 37.00 L86.60 19.80 L33.60 47.80 L57.40 55.40 L50.20 64.80 L30.00 64.80 L13.20 48.20 L20.40 26.80 Z" fill="#222122" fill-rule="evenodd"/>
+          <path d="M70.00 44.00 L93.80 44.00 L112.60 62.60 L104.80 85.20 L83.00 105.60 L2.40 105.60 L20.00 72.00 L45.00 72.00 L27.60 94.80 L90.40 55.40 L67.20 47.80 Z" fill="#FF7000" fill-rule="evenodd"/>
+        </svg><span class="sr-only">S</span><span>kyCUA</span>
+      </a>
+      <nav class="nav-links" aria-label="Section navigation">
+        <a href="#demos">Demos</a>
+        <a href="#method">Method</a>
+        <a href="#results">Results</a>
+        <a href="#bibtex">BibTeX</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- HERO -->
+    <section class="hero">
+      <div class="container">
+        <div class="eyebrow enter e1">
+          <span class="eyebrow-pulse"></span>
+          <span>Real-Time Computer-Use Agents</span>
+        </div>
+        <h1 class="hero-title enter e2">
+          <span class="hero-brand-line"><svg class="sky-s" viewBox="0 0 124.4 108" fill="none" aria-hidden="true"><path d="M45.60 2.40 L121.80 2.40 L103.80 37.00 L74.60 37.00 L86.60 19.80 L33.60 47.80 L57.40 55.40 L50.20 64.80 L30.00 64.80 L13.20 48.20 L20.40 26.80 Z" fill="#222122" fill-rule="evenodd"/><path d="M70.00 44.00 L93.80 44.00 L112.60 62.60 L104.80 85.20 L83.00 105.60 L2.40 105.60 L20.00 72.00 L45.00 72.00 L27.60 94.80 L90.40 55.40 L67.20 47.80 Z" fill="#FF7000" fill-rule="evenodd"/></svg><span class="sr-only">S</span>kyCUA</span>
+          <span class="hero-tagline-line">Towards <span class="accent-word">Real-Time</span> Computer-Use Agents</span>
+        </h1>
+        <div class="authors enter e3">
+          <span class="author-name">Yuhan Guo<sup>1,2,3</sup></span>
+          <span class="author-name">Pengfei Wang<sup>2&dagger;</sup></span>
+          <span class="author-name">Qiankun Shi<sup>2&dagger;&Dagger;</sup></span>
+          <span class="author-name">Feng Ji<sup>2</sup></span>
+          <span class="author-name">Wang Qi<sup>4</sup></span>
+          <span class="author-name">Yidong He<sup>2</sup></span><br/>
+          <span class="author-name">Sicong Xie<sup>2</sup></span>
+          <span class="author-name">Guannan Zhang<sup>2</sup></span>
+          <span class="author-name">Xin Jin<sup>3</sup></span>
+          <span class="author-name">Wenjun Zeng<sup>3&Dagger;</sup></span>
+        </div>
+        <div class="affiliations enter e3">
+          <span><sup>1</sup>Shanghai Jiao Tong University</span>
+          <span><sup>2</sup>Accio Team, Alibaba Group</span><br/>
+          <span><sup>3</sup>Eastern Institute of Technology, Ningbo</span>
+          <span><sup>4</sup>Institute of Automation, Chinese Academy of Sciences</span>
+        </div>
+        <div class="author-notes enter e3">
+          <sup>&dagger;</sup>Project Leader &nbsp;&middot;&nbsp; <sup>&Dagger;</sup>Corresponding Author
+        </div>
+
+        <div class="cta-row enter e4">
+          <a href="https://arxiv.org/pdf/2612.48821" target="_blank" rel="noopener noreferrer" class="btn btn-primary">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2.75h5.5L15.75 7v10.25H6a1.5 1.5 0 0 1-1.5-1.5V4.25A1.5 1.5 0 0 1 6 2.75z"/><path d="M11.25 2.75V7h4.5M7.5 10.75h5M7.5 13.75h3.5"/></svg>
+            Paper
+          </a>
+          <a href="https://github.com/Accio-org/SkyCUA" target="_blank" rel="noopener noreferrer" class="btn">
+            <svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" clip-rule="evenodd" d="M10 1.8a8.2 8.2 0 0 0-2.59 15.98c.41.08.56-.18.56-.4 0-.2-.01-.85-.01-1.55-2.07.38-2.6-.51-2.77-.98-.09-.24-.49-.98-.84-1.18-.29-.15-.7-.53-.01-.54.65-.01 1.11.6 1.27.85.74 1.25 1.93.9 2.4.68.07-.53.29-.9.52-1.1-1.84-.21-3.77-.92-3.77-4.08 0-.9.32-1.64.85-2.22-.08-.21-.37-1.05.08-2.19 0 0 .69-.22 2.26.85a7.8 7.8 0 0 1 4.12 0c1.57-1.07 2.26-.85 2.26-.85.45 1.14.16 1.98.08 2.19.53.58.85 1.31.85 2.22 0 3.17-1.94 3.87-3.78 4.08.3.26.56.75.56 1.52 0 1.1-.01 1.98-.01 2.26 0 .22.15.48.56.4A8.2 8.2 0 0 0 10 1.8Z"/></svg>
+            GitHub
+          </a>
+          <a href="https://huggingface.co/collections/Accio-Lab/skycua" target="_blank" rel="noopener noreferrer" class="btn">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <circle cx="12" cy="11.5" r="8.2" fill="#FFD21E" stroke="#D97706" stroke-width="1.2"/>
+              <path d="M8.5 10.2c.4-.9 1.4-.9 1.8 0M13.7 10.2c.4-.9 1.4-.9 1.8 0" stroke="#1E293B" stroke-width="1.5" stroke-linecap="round"/>
+              <circle cx="7.4" cy="12.6" r="1.2" fill="#FB923C" opacity="0.65"/>
+              <circle cx="16.6" cy="12.6" r="1.2" fill="#FB923C" opacity="0.65"/>
+              <path d="M9.1 13.4c.7 1.6 2 2.3 2.9 2.3s2.2-.7 2.9-2.3" stroke="#1E293B" stroke-width="1.5" stroke-linecap="round"/>
+              <path d="M5.2 14.5c-1.1.4-1.6 1.6-1 2.7.7 1.2 2.5 1.8 4.1 1.3.7-.2 1-.9.7-1.6-.3-.7-1.1-1-1.9-.9" fill="#FFD21E" stroke="#D97706" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M18.8 14.5c1.1.4 1.6 1.6 1 2.7-.7 1.2-2.5 1.8-4.1 1.3-.7-.2-1-.9-.7-1.6.3-.7 1.1-1 1.9-.9" fill="#FFD21E" stroke="#D97706" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            Hugging Face
+          </a>
+          <span class="cta-sep" aria-hidden="true"></span>
+          <a href="#demos" class="btn btn-ghost" data-jump-cat="skydive">
+            <svg viewBox="0 0 20 20" fill="currentColor"><path d="M6.5 4.5v11l9-5.5-9-5.5z"/></svg>
+            Demos
+          </a>
+          <a href="#bibtex" class="btn btn-ghost">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 6L3 10l4 4M13 6l4 4-4 4"/></svg>
+            BibTeX
+          </a>
+        </div>
+      </div>
+
+      <!-- OPENING 3 x 2 PURE DARK CINEMA 1x LIVE WALL -->
+      <div class="wall-shell enter e5">
+        <div class="hero-wall">
+          <div class="wall-bar">
+            <div class="wall-bar-left">
+              <span class="live-dot"></span>
+              <span class="wall-title">1&times; Real-Time Demos</span>
+              <span class="wall-sub" id="wall-sub-txt">Hover to focus &middot; Click for HD</span>
+            </div>
+            <div class="wall-controls">
+              <div class="wall-seg" role="group" aria-label="Grid layout mode">
+                <button type="button" class="wall-seg-btn active" data-wall-mode="3x2">3&times;2</button>
+                <button type="button" class="wall-seg-btn" data-wall-mode="2x2">2&times;2</button>
+              </div>
+              <button type="button" class="sync-btn" id="wall-sync">Restart &#8635;</button>
+            </div>
+          </div>
+
+          <div class="wall-grid" id="hero-wall-grid">
+            <div class="wall-group-label">
+              <span>&#9679; vs. OpenAI Skydive</span>
+            </div>
+
+            <div class="wall-tile" data-top4="1" data-hd-src="./assets/videos/skydive_click_grid.mp4" data-hd-title="Click Grid (16×16) · SkyCUA-9B vs. OpenAI Skydive">
+              <div class="tile-media skydive-ratio">
+                <video class="auto-video wall-video" autoplay muted loop playsinline preload="auto" data-poster="./assets/videos/skydive_click_grid.jpg">
+                  <source src="./assets/videos/wall/skydive_click_grid.mp4" type="video/mp4" />
+                </video>
+                <span class="tile-hd-tag">HD &#8599;</span>
+              </div>
+              <div class="tile-foot">
+                <span class="tile-name">Click Grid (16&times;16)</span>
+                <span class="tile-badge win">3.65&times;</span>
+              </div>
+            </div>
+
+            <div class="wall-tile" data-top4="1" data-hd-src="./assets/videos/skydive_marsh_shot.mp4" data-hd-title="Marsh Shot (24 FPS) · SkyCUA-9B vs. OpenAI Skydive">
+              <div class="tile-media skydive-ratio">
+                <video class="auto-video wall-video" autoplay muted loop playsinline preload="auto" data-poster="./assets/videos/skydive_marsh_shot.jpg">
+                  <source src="./assets/videos/wall/skydive_marsh_shot.mp4" type="video/mp4" />
+                </video>
+                <span class="tile-hd-tag">HD &#8599;</span>
+              </div>
+              <div class="tile-foot">
+                <span class="tile-name">Marsh Shot</span>
+                <span class="tile-badge win">8.7&times;</span>
+              </div>
+            </div>
+
+            <div class="wall-tile" data-hd-src="./assets/videos/skydive_reef_keeper.mp4" data-hd-title="Reef Keeper (24 FPS) · SkyCUA-9B vs. OpenAI Skydive">
+              <div class="tile-media skydive-ratio">
+                <video class="auto-video wall-video" autoplay muted loop playsinline preload="auto" data-poster="./assets/videos/skydive_reef_keeper.jpg">
+                  <source src="./assets/videos/wall/skydive_reef_keeper.mp4" type="video/mp4" />
+                </video>
+                <span class="tile-hd-tag">HD &#8599;</span>
+              </div>
+              <div class="tile-foot">
+                <span class="tile-name">Reef Keeper</span>
+                <span class="tile-badge win">1.00 vs 0.533</span>
+              </div>
+            </div>
+
+            <div class="wall-group-label native">
+              <span>&#9679; vs. Native 9B</span>
+            </div>
+
+            <div class="wall-tile" data-top4="1" data-hd-src="./assets/videos/act2_game_fruitblitz.mp4" data-hd-title="Fruit Blitz · SkyCUA-9B vs. Native 9B">
+              <div class="tile-media">
+                <video class="auto-video wall-video" autoplay muted loop playsinline preload="auto" data-poster="./assets/videos/act2_game_fruitblitz.jpg">
+                  <source src="./assets/videos/wall/act2_game_fruitblitz.mp4" type="video/mp4" />
+                </video>
+                <span class="tile-hd-tag">HD &#8599;</span>
+              </div>
+              <div class="tile-foot">
+                <span class="tile-name">Fruit Blitz</span>
+                <span class="tile-badge win">68 vs 0</span>
+              </div>
+            </div>
+
+            <div class="wall-tile" data-top4="1" data-hd-src="./assets/videos/act2_game_whacamole.mp4" data-hd-title="Whac-A-Mole · SkyCUA-9B vs. Native 9B">
+              <div class="tile-media">
+                <video class="auto-video wall-video" autoplay muted loop playsinline preload="auto" data-poster="./assets/videos/act2_game_whacamole.jpg">
+                  <source src="./assets/videos/wall/act2_game_whacamole.mp4" type="video/mp4" />
+                </video>
+                <span class="tile-hd-tag">HD &#8599;</span>
+              </div>
+              <div class="tile-foot">
+                <span class="tile-name">Whac-A-Mole</span>
+                <span class="tile-badge win">99 vs 3</span>
+              </div>
+            </div>
+
+            <div class="wall-tile" data-hd-src="./assets/videos/act2_game_breakout.mp4" data-hd-title="Neon Breakout · SkyCUA-9B vs. Native 9B">
+              <div class="tile-media">
+                <video class="auto-video wall-video" autoplay muted loop playsinline preload="auto" data-poster="./assets/videos/act2_game_breakout.jpg">
+                  <source src="./assets/videos/wall/act2_game_breakout.mp4" type="video/mp4" />
+                </video>
+                <span class="tile-hd-tag">HD &#8599;</span>
+              </div>
+              <div class="tile-foot">
+                <span class="tile-name">Neon Breakout</span>
+                <span class="tile-badge fast">95 vs 12</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- UNIFIED ALL-PLATFORM & REAL-TIME VIDEO CINEMA HUB -->
+    <section id="demos" class="block">
+      <div class="container">
+        <div class="hub-head reveal">
+          <div>
+            <div class="sec-kicker">1&times; Video Showcase</div>
+            <h2 class="sec-title">All-Platform &amp; Real-Time Demos</h2>
+          </div>
+
+          <div class="tabs-bar" role="tablist" aria-label="Demo categories">
+            <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-cat="skydive">
+              <svg viewBox="0 0 20 20" fill="currentColor"><path d="M6.5 4.5v11l9-5.5-9-5.5z"/></svg>
+              vs. Skydive <span class="tab-count">8</span>
+            </button>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" data-cat="desktop">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2.5" y="3.5" width="15" height="10.5" rx="1.8"/><path d="M7 17h6M10 14v3"/></svg>
+              Desktop <span class="tab-count">8</span>
+            </button>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" data-cat="web">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="10" cy="10" r="7.5"/><path d="M2.5 10h15M10 2.5a11 11 0 0 1 0 15M10 2.5a11 11 0 0 0 0 15"/></svg>
+              Web <span class="tab-count">8</span>
+            </button>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" data-cat="mobile">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5.5" y="2.5" width="9" height="15" rx="2"/><circle cx="10" cy="14.5" r="0.8" fill="currentColor"/></svg>
+              Mobile <span class="tab-count">8</span>
+            </button>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" data-cat="arcade">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2.5" y="5.5" width="15" height="9" rx="3.5"/><path d="M6.5 8v4M4.5 10h4"/><circle cx="13.8" cy="9.2" r="0.9" fill="currentColor"/><circle cx="15.4" cy="11.2" r="0.9" fill="currentColor"/></svg>
+              Games <span class="tab-count">3</span>
+            </button>
+          </div>
+        </div>
+
+        <article class="cinema-stage reveal" id="hub-stage">
+          <div class="cinema-main">
+            <div class="cinema-video-wrap dark-mat" id="hub-video-wrap">
+              <video id="hub-video" class="auto-video" autoplay muted loop playsinline controls preload="metadata" data-poster="./assets/videos/skydive_marsh_shot.jpg">
+                <source src="./assets/videos/skydive_marsh_shot.mp4" type="video/mp4" />
+              </video>
+            </div>
+
+            <div class="cinema-bar">
+              <div class="cinema-bar-left">
+                <h3 class="cinema-clip-title" id="hub-title">Marsh Shot (24 FPS, Seed 5)</h3>
+                <p class="cinema-clip-desc" id="hub-desc">SkyCUA-9B clears all 5 waves in 1.25s vs. OpenAI Skydive 10.88s.</p>
+              </div>
+              <div class="cinema-bar-right">
+                <div class="chip-row" id="hub-chips">
+                  <span class="pill pill-win">8.7&times; Faster</span>
+                  <span class="pill pill-fast">1.25s vs. 10.88s</span>
+                </div>
+                <button type="button" class="nav-arrow" id="hub-prev" aria-label="Previous clip">&#8592;</button>
+                <button type="button" class="nav-arrow" id="hub-next" aria-label="Next clip">&#8594;</button>
+                <button type="button" class="expand-btn light" data-expand-video="hub-video" data-expand-title-el="hub-title">Expand HD &#8599;</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="filmstrip-dock" id="hub-dock">
+            <div class="scale-switch" id="hub-scale-switch" role="tablist" aria-label="Select model scale">
+              <button type="button" class="scale-btn" data-scale="27b"><i class="scale-dot"></i>SkyCUA-27B</button>
+              <button type="button" class="scale-btn active" data-scale="9b"><i class="scale-dot"></i>SkyCUA-9B</button>
+            </div>
+            <div class="filmstrip-list" id="hub-filmstrip" role="listbox" aria-label="Select clip"></div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- ACT III: Method — Living Animated Figure 2 (Visual-First, Ultra-Minimal Text) -->
+    <section id="method" class="block">
+      <div class="container">
+        <div class="sec-head reveal">
+          <div>
+            <div class="sec-kicker amber">Method</div>
+            <h2 class="sec-title">The SkyCUA Framework</h2>
+          </div>
+        </div>
+
+        <div class="stage-theatre reveal" id="stage-theatre">
+          <div class="fig2-bar">
+            <div class="fig2-pills" role="tablist" aria-label="Spotlight training stage">
+              <button type="button" class="fig2-pill active" data-f2-btn="all">All Stages</button>
+              <button type="button" class="fig2-pill" data-f2-btn="1">Stage 1</button>
+              <button type="button" class="fig2-pill" data-f2-btn="2">Stage 2</button>
+              <button type="button" class="fig2-pill" data-f2-btn="3">Stage 3</button>
+              <button type="button" class="fig2-pill" data-f2-btn="4">Stage 4</button>
+            </div>
+            <div class="fig2-right">
+              <div class="fig2-legend" aria-hidden="true">
+                <span class="f2-key"><i class="f2-swatch-bar"></i>Frozen VLM</span>
+                <span class="f2-key"><i class="f2-swatch-dot"></i>Trainable</span>
+              </div>
+              <button type="button" class="stage-auto-btn playing" id="stage-auto-toggle">
+                <span class="stage-auto-dot"></span>
+                <span id="stage-auto-lbl">Auto Cycle</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="fig2-wrap">
+            <svg id="fig2-svg" data-focus="all" viewBox="0 0 1120 432" width="100%" role="img" aria-label="Animated four stages of SkyCUA training across one shared frozen VLM">
+              <defs>
+                <linearGradient id="f2-backbone-grad" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0%" stop-color="#EEF6FC"/>
+                  <stop offset="50%" stop-color="#E4F1FB"/>
+                  <stop offset="100%" stop-color="#EEF6FC"/>
+                </linearGradient>
+                <marker id="f2-arr-g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9 z" fill="#64748B"/></marker>
+                <marker id="f2-arr-b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9 z" fill="#1D4ED8"/></marker>
+                <marker id="f2-arr-o" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9 z" fill="#EA580C"/></marker>
+                <filter id="f2-glow-b" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="2.4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+                <filter id="f2-glow-o" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="2.4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+
+                <!-- Exact Wire Motion Paths -->
+                <path id="m-s1-down" d="M 115 158 L 115 256 L 62 256 L 62 285"/>
+                <path id="m-s1-zoom" d="M 69 332 L 164.5 318.5"/>
+                <path id="m-s2-down" d="M 333 158 L 333 257"/>
+                <path id="m-s3-t" d="M 504 159 L 504 270"/>
+                <path id="m-s3-f" d="M 654 158 L 654 270"/>
+                <path id="m-s3-align" d="M 546 307 L 614 307"/>
+                <path id="m-s4-plan" d="M 835 316 L 835 378 L 882 378 L 882 146 L 908 146"/>
+                <path id="m-s4-p1" d="M 940 158 L 940 270"/>
+                <path id="m-s4-p2" d="M 1058 158 L 1058 270"/>
+                <path id="m-s4-align" d="M 974 307 L 1024 307"/>
+              </defs>
+
+              <!-- Top Stage Progression Spine -->
+              <g font-family="Plus Jakarta Sans, sans-serif" font-size="12.5" font-weight="700" fill="#1D4ED8">
+                <text x="115" y="21" text-anchor="middle">Stage 1</text>
+                <line x1="152" y1="17" x2="292" y2="17" stroke="#93C5FD" stroke-width="1.5" marker-end="url(#f2-arr-b)"/>
+                <text x="333" y="21" text-anchor="middle">Stage 2</text>
+                <line x1="370" y1="17" x2="542" y2="17" stroke="#93C5FD" stroke-width="1.5" marker-end="url(#f2-arr-b)"/>
+                <text x="580" y="21" text-anchor="middle">Stage 3</text>
+                <line x1="618" y1="17" x2="880" y2="17" stroke="#93C5FD" stroke-width="1.5" marker-end="url(#f2-arr-b)"/>
+                <text x="920" y="21" text-anchor="middle">Stage 4</text>
+              </g>
+
+              <!-- Vertical Dashed Stage Dividers -->
+              <g stroke="#CBD5E1" stroke-width="1.2" stroke-dasharray="4 4">
+                <line x1="224" y1="36" x2="224" y2="418"/>
+                <line x1="442" y1="36" x2="442" y2="418"/>
+                <line x1="724" y1="36" x2="724" y2="418"/>
+              </g>
+
+              <!-- ONE CONTINUOUS SHARED FROZEN VLM BACKBONE BAR (3D Stacked Layers) -->
+              <rect x="20" y="192" width="1088" height="48" rx="12" fill="#F1F5F9" stroke="#93C5FD" stroke-width="1.1"/>
+              <rect x="18" y="190" width="1088" height="48" rx="12" fill="#EFF6FF" stroke="#7CB8FA" stroke-width="1.2"/>
+              <rect x="16" y="188" width="1088" height="48" rx="12" fill="url(#f2-backbone-grad)" stroke="#60A5FA" stroke-width="1.6"/>
+
+              <!-- ==================== STAGE 1: SPATIAL GROUNDING ==================== -->
+              <g class="f2-stage" data-f2="1">
+                <text x="115" y="48" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="14.5" font-weight="800" fill="#0F172A">Spatial Grounding</text>
+
+                <!-- Mini Screen -->
+                <g transform="translate(76, 66)">
+                  <rect x="0" y="0" width="78" height="48" rx="7" fill="#FFFFFF" stroke="#64748B" stroke-width="1.5"/>
+                  <circle cx="10" cy="9" r="2.2" fill="#EF4444"/><circle cx="17" cy="9" r="2.2" fill="#F59E0B"/><circle cx="24" cy="9" r="2.2" fill="#10B981"/>
+                  <line x1="4" y1="16" x2="74" y2="16" stroke="#E2E8F0"/>
+                  <rect x="10" y="22" width="34" height="5" rx="2" fill="#CBD5E1"/>
+                  <rect x="10" y="32" width="22" height="5" rx="2" fill="#CBD5E1"/>
+                  <rect x="46" y="26" width="22" height="12" rx="3" fill="#2563EB"/>
+                </g>
+
+                <!-- 4 slots -->
+                <text x="115" y="131" text-anchor="middle" font-family="Inter, sans-serif" font-size="11.2" font-weight="600" fill="#475569">4 slots</text>
+                <g transform="translate(91, 138)">
+                  <rect x="0" y="0" width="9" height="16" rx="2" fill="#DBEAFE" stroke="#3B82F6" stroke-width="1.1"/>
+                  <rect x="13" y="0" width="9" height="16" rx="2" fill="#DBEAFE" stroke="#3B82F6" stroke-width="1.1"/>
+                  <rect x="26" y="0" width="9" height="16" rx="2" fill="#DBEAFE" stroke="#3B82F6" stroke-width="1.1"/>
+                  <rect x="39" y="0" width="9" height="16" rx="2" fill="#DBEAFE" stroke="#3B82F6" stroke-width="1.1"/>
+                </g>
+                <line x1="115" y1="158" x2="115" y2="191" stroke="#64748B" stroke-width="1.5" marker-end="url(#f2-arr-g)"/>
+
+                <!-- Spatial head pill on backbone -->
+                <rect x="52" y="197" width="126" height="30" rx="8" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.5"/>
+                <circle cx="67" cy="212" r="4.5" fill="#F97316"/>
+                <text x="122" y="216.5" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="750" fill="#1D4ED8">Spatial head</text>
+
+                <!-- Down arrow to Patch -> 8x8 Grid -->
+                <path d="M 115 227 L 115 256 L 62 256 L 62 284" fill="none" stroke="#64748B" stroke-width="1.5" marker-end="url(#f2-arr-g)"/>
+
+                <!-- Left Mini Screen Patch -->
+                <g transform="translate(24, 288)">
+                  <rect x="0" y="0" width="76" height="58" rx="7" fill="#FFFFFF" stroke="#64748B" stroke-width="1.4"/>
+                  <circle cx="10" cy="9" r="2" fill="#EF4444"/><circle cx="16" cy="9" r="2" fill="#F59E0B"/><circle cx="22" cy="9" r="2" fill="#10B981"/>
+                  <line x1="4" y1="16" x2="72" y2="16" stroke="#E2E8F0"/>
+                  <rect x="8" y="23" width="28" height="10" rx="2.5" fill="#E0F2FE"/>
+                  <rect x="44" y="23" width="22" height="10" rx="2.5" fill="#F1F5F9"/>
+                  <rect x="34" y="37" width="22" height="14" rx="2.5" fill="#2563EB" stroke="#1D4ED8" stroke-width="1.2"/>
+                </g>
+                <!-- Zoom cone lines -->
+                <line x1="80" y1="325" x2="124" y2="278" stroke="#93C5FD" stroke-width="1.1" stroke-dasharray="3 2"/>
+                <line x1="80" y1="339" x2="124" y2="350" stroke="#93C5FD" stroke-width="1.1" stroke-dasharray="3 2"/>
+
+                <!-- Right 8x8 Grid -->
+                <g transform="translate(124, 278)">
+                  <rect x="0" y="0" width="72" height="72" rx="6" fill="#F8FAFC" stroke="#2563EB" stroke-width="1.4"/>
+                  <g stroke="#BFDBFE" stroke-width="0.9">
+                    <line x1="9" y1="0" x2="9" y2="72"/><line x1="18" y1="0" x2="18" y2="72"/><line x1="27" y1="0" x2="27" y2="72"/><line x1="36" y1="0" x2="36" y2="72"/><line x1="45" y1="0" x2="45" y2="72"/><line x1="54" y1="0" x2="54" y2="72"/><line x1="63" y1="0" x2="63" y2="72"/>
+                    <line x1="0" y1="9" x2="72" y2="9"/><line x1="0" y1="18" x2="72" y2="18"/><line x1="0" y1="27" x2="72" y2="27"/><line x1="0" y1="36" x2="72" y2="36"/><line x1="0" y1="45" x2="72" y2="45"/><line x1="0" y1="54" x2="72" y2="54"/><line x1="0" y1="63" x2="72" y2="63"/>
+                  </g>
+                  <circle cx="40.5" cy="40.5" r="5" fill="#EA580C" class="click-ring"/>
+                  <circle cx="40.5" cy="40.5" r="4.5" fill="#EA580C"/>
+                  <!-- Crisp pointer arrow -->
+                  <path d="M 42 42 L 42 58 L 46.5 53.5 L 50 60 L 52.5 58.8 L 49 52.2 L 54.5 52.2 Z" fill="#FFFFFF" stroke="#0F172A" stroke-width="1.3" stroke-linejoin="round"/>
+                </g>
+
+                <text x="115" y="372" text-anchor="middle" font-family="Inter, sans-serif" font-size="11.2" font-weight="600" fill="#475569">Patch &rarr; 8&times;8 grid</text>
+                <text x="115" y="408" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="13" font-weight="800" fill="#0F172A">Precise pointing</text>
+
+                <circle r="3.8" fill="#2563EB" filter="url(#f2-glow-b)" class="f2-bead">
+                  <animateMotion dur="1.6s" repeatCount="indefinite"><mpath href="#m-s1-down"/></animateMotion>
+                </circle>
+                <circle r="3.4" fill="#EA580C" filter="url(#f2-glow-o)" class="f2-bead">
+                  <animateMotion dur="1.6s" begin="0.65s" repeatCount="indefinite"><mpath href="#m-s1-zoom"/></animateMotion>
+                </circle>
+              </g>
+
+              <!-- ==================== STAGE 2: FAST ACTION MODELING ==================== -->
+              <g class="f2-stage" data-f2="2">
+                <text x="333" y="48" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="14.5" font-weight="800" fill="#0F172A">Fast Action Modeling</text>
+
+                <!-- Mini Screen -->
+                <g transform="translate(294, 66)">
+                  <rect x="0" y="0" width="78" height="48" rx="7" fill="#FFFFFF" stroke="#64748B" stroke-width="1.5"/>
+                  <circle cx="10" cy="9" r="2.2" fill="#EF4444"/><circle cx="17" cy="9" r="2.2" fill="#F59E0B"/><circle cx="24" cy="9" r="2.2" fill="#10B981"/>
+                  <line x1="4" y1="16" x2="74" y2="16" stroke="#E2E8F0"/>
+                  <rect x="10" y="22" width="22" height="16" rx="3" fill="#E0F2FE"/>
+                  <rect x="38" y="22" width="30" height="6" rx="2" fill="#CBD5E1"/>
+                  <rect x="38" y="32" width="22" height="6" rx="2" fill="#3B82F6"/>
+                </g>
+
+                <!-- 4 slots -->
+                <text x="333" y="131" text-anchor="middle" font-family="Inter, sans-serif" font-size="11.2" font-weight="600" fill="#475569">4 slots</text>
+                <g transform="translate(309, 138)">
+                  <rect x="0" y="0" width="9" height="16" rx="2" fill="#DBEAFE" stroke="#3B82F6" stroke-width="1.1"/>
+                  <rect x="13" y="0" width="9" height="16" rx="2" fill="#DBEAFE" stroke="#3B82F6" stroke-width="1.1"/>
+                  <rect x="26" y="0" width="9" height="16" rx="2" fill="#DBEAFE" stroke="#3B82F6" stroke-width="1.1"/>
+                  <rect x="39" y="0" width="9" height="16" rx="2" fill="#DBEAFE" stroke="#3B82F6" stroke-width="1.1"/>
+                </g>
+                <line x1="333" y1="158" x2="333" y2="191" stroke="#64748B" stroke-width="1.5" marker-end="url(#f2-arr-g)"/>
+
+                <!-- LoRA pill on backbone -->
+                <rect x="292" y="197" width="82" height="30" rx="8" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.5"/>
+                <circle cx="307" cy="212" r="4.5" fill="#F97316"/>
+                <text x="342" y="216.5" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="800" fill="#1D4ED8">LoRA</text>
+
+                <line x1="333" y1="227" x2="333" y2="256" stroke="#64748B" stroke-width="1.5" marker-end="url(#f2-arr-g)"/>
+
+                <!-- Action | Argument Minimal Table -->
+                <g transform="translate(248, 262)">
+                  <rect x="0" y="0" width="170" height="114" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.3"/>
+                  <line x1="0" y1="26" x2="170" y2="26" stroke="#E2E8F0"/>
+                  <line x1="88" y1="0" x2="88" y2="114" stroke="#E2E8F0"/>
+                  <text x="44" y="17.5" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.8" font-weight="700" fill="#64748B">Action</text>
+                  <text x="129" y="17.5" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.8" font-weight="700" fill="#64748B">Argument</text>
+
+                  <text x="44" y="48" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="750" fill="#0F172A">Click</text>
+                  <text x="129" y="48" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" font-weight="600" fill="#2563EB">(x, y)</text>
+                  <line x1="8" y1="58" x2="162" y2="58" stroke="#F1F5F9"/>
+
+                  <text x="44" y="77" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="750" fill="#0F172A">Scroll</text>
+                  <text x="129" y="77" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" font-weight="600" fill="#475569">Down</text>
+                  <line x1="8" y1="87" x2="162" y2="87" stroke="#F1F5F9"/>
+
+                  <text x="44" y="105" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="750" fill="#0F172A">Key</text>
+                  <rect x="104" y="92" width="50" height="17" rx="4" fill="#F1F5F9" stroke="#94A3B8"/>
+                  <text x="129" y="104" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#0F172A">Enter</text>
+                </g>
+
+                <text x="333" y="408" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="13" font-weight="800" fill="#1D4ED8">&#9889; One-pass actions</text>
+
+                <circle r="3.8" fill="#2563EB" filter="url(#f2-glow-b)" class="f2-bead">
+                  <animateMotion dur="1.4s" repeatCount="indefinite"><mpath href="#m-s2-down"/></animateMotion>
+                </circle>
+              </g>
+
+              <!-- ==================== STAGE 3: REASONING INTERNALIZATION ==================== -->
+              <g class="f2-stage" data-f2="3">
+                <text x="580" y="48" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="14.5" font-weight="800" fill="#0F172A">Reasoning Internalization</text>
+
+                <!-- Left & Right Same-State Screens -->
+                <g transform="translate(468, 66)">
+                  <rect x="4" y="-4" width="66" height="42" rx="6" fill="#F1F5F9" stroke="#94A3B8"/>
+                  <rect x="0" y="0" width="68" height="42" rx="6" fill="#FFFFFF" stroke="#64748B" stroke-width="1.4"/>
+                  <circle cx="9" cy="8" r="2" fill="#EF4444"/><circle cx="15" cy="8" r="2" fill="#F59E0B"/><circle cx="21" cy="8" r="2" fill="#10B981"/>
+                  <rect x="9" y="19" width="24" height="5" rx="2" fill="#CBD5E1"/><rect x="9" y="28" width="44" height="6" rx="2" fill="#93C5FD"/>
+                </g>
+                <line x1="540" y1="88" x2="614" y2="88" stroke="#94A3B8" stroke-width="1.2" stroke-dasharray="3 3"/>
+                <rect x="551" y="76" width="52" height="24" rx="4" fill="#FFFFFF"/>
+                <text x="577" y="86" text-anchor="middle" font-family="Inter, sans-serif" font-size="9.6" font-weight="700" fill="#64748B">Same</text>
+                <text x="577" y="96.5" text-anchor="middle" font-family="Inter, sans-serif" font-size="9.6" font-weight="700" fill="#64748B">state</text>
+
+                <g transform="translate(618, 66)">
+                  <rect x="4" y="-4" width="66" height="42" rx="6" fill="#F1F5F9" stroke="#94A3B8"/>
+                  <rect x="0" y="0" width="68" height="42" rx="6" fill="#FFFFFF" stroke="#64748B" stroke-width="1.4"/>
+                  <circle cx="9" cy="8" r="2" fill="#EF4444"/><circle cx="15" cy="8" r="2" fill="#F59E0B"/><circle cx="21" cy="8" r="2" fill="#10B981"/>
+                  <rect x="9" y="19" width="24" height="5" rx="2" fill="#CBD5E1"/><rect x="9" y="28" width="44" height="6" rx="2" fill="#93C5FD"/>
+                </g>
+
+                <!-- Left Teacher: Thinking -> Frozen dot (NO LoRA) -->
+                <text x="504" y="128" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="750" fill="#C2410C">Thinking</text>
+                <rect x="480" y="135" width="48" height="24" rx="5" fill="#FFF7ED" stroke="#EA580C" stroke-width="1.3"/>
+                <line x1="488" y1="143" x2="520" y2="143" stroke="#FB923C" stroke-width="2" stroke-linecap="round"/>
+                <line x1="488" y1="150" x2="512" y2="150" stroke="#FDBA74" stroke-width="2" stroke-linecap="round"/>
+                <line x1="504" y1="159" x2="504" y2="270" stroke="#EA580C" stroke-width="1.7" marker-end="url(#f2-arr-o)"/>
+                <!-- Frozen pass-through ring on backbone -->
+                <circle cx="504" cy="212" r="8" fill="#FFFFFF" stroke="#EA580C" stroke-width="2"/>
+                <circle cx="504" cy="212" r="3" fill="#EA580C"/>
+
+                <!-- Right Student: 8 slots -> LoRA -->
+                <text x="654" y="128" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="750" fill="#1D4ED8">8 slots</text>
+                <g transform="translate(616, 138)">
+                  <rect x="0" y="0" width="7" height="16" rx="1.8" fill="#DBEAFE" stroke="#3B82F6"/>
+                  <rect x="10" y="0" width="7" height="16" rx="1.8" fill="#DBEAFE" stroke="#3B82F6"/>
+                  <rect x="20" y="0" width="7" height="16" rx="1.8" fill="#DBEAFE" stroke="#3B82F6"/>
+                  <rect x="30" y="0" width="7" height="16" rx="1.8" fill="#DBEAFE" stroke="#3B82F6"/>
+                  <rect x="40" y="0" width="7" height="16" rx="1.8" fill="#BFDBFE" stroke="#2563EB"/>
+                  <rect x="50" y="0" width="7" height="16" rx="1.8" fill="#BFDBFE" stroke="#2563EB"/>
+                  <rect x="60" y="0" width="7" height="16" rx="1.8" fill="#BFDBFE" stroke="#2563EB"/>
+                  <rect x="70" y="0" width="7" height="16" rx="1.8" fill="#BFDBFE" stroke="#2563EB"/>
+                </g>
+                <line x1="654" y1="158" x2="654" y2="191" stroke="#64748B" stroke-width="1.5" marker-end="url(#f2-arr-g)"/>
+                <rect x="613" y="197" width="82" height="30" rx="8" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.5"/>
+                <circle cx="628" cy="212" r="4.5" fill="#F97316"/>
+                <text x="663" y="216.5" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="800" fill="#1D4ED8">LoRA</text>
+                <line x1="654" y1="227" x2="654" y2="270" stroke="#1D4ED8" stroke-width="1.7" marker-end="url(#f2-arr-b)"/>
+
+                <!-- Latent Decision State Bars -->
+                <text x="504" y="286" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="750" fill="#C2410C">Slow teacher</text>
+                <g transform="translate(468, 294)">
+                  <rect x="0" y="0" width="10" height="26" rx="2.5" fill="#FB923C"/>
+                  <rect x="13" y="0" width="10" height="26" rx="2.5" fill="#F97316"/>
+                  <rect x="26" y="0" width="10" height="26" rx="2.5" fill="#EA580C"/>
+                  <rect x="39" y="0" width="10" height="26" rx="2.5" fill="#F97316"/>
+                  <rect x="52" y="0" width="10" height="26" rx="2.5" fill="#FB923C"/>
+                  <rect x="65" y="0" width="10" height="26" rx="2.5" fill="#EA580C"/>
+                </g>
+
+                <text x="654" y="286" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="750" fill="#1D4ED8">&#9889; Fast</text>
+                <g transform="translate(618, 294)">
+                  <rect x="0" y="0" width="10" height="26" rx="2.5" fill="#93C5FD"/>
+                  <rect x="13" y="0" width="10" height="26" rx="2.5" fill="#3B82F6"/>
+                  <rect x="26" y="0" width="10" height="26" rx="2.5" fill="#1D4ED8"/>
+                  <rect x="39" y="0" width="10" height="26" rx="2.5" fill="#2563EB"/>
+                  <rect x="52" y="0" width="10" height="26" rx="2.5" fill="#60A5FA"/>
+                  <rect x="65" y="0" width="10" height="26" rx="2.5" fill="#1D4ED8"/>
+                </g>
+
+                <!-- Align States Horizontal Distillation Arrow -->
+                <path d="M 546 307 L 614 307" fill="none" stroke="#EA580C" stroke-width="2" class="flow-line" marker-end="url(#f2-arr-o)"/>
+                <text x="580" y="330" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.8" font-weight="700" fill="#475569">Align states</text>
+
+                <!-- Cursors -->
+                <line x1="504" y1="324" x2="504" y2="348" stroke="#64748B" stroke-width="1.3" marker-end="url(#f2-arr-g)"/>
+                <path d="M 500 353 L 500 371 L 505 366 L 509 374 L 512 372.5 L 508 365 L 514 365 Z" fill="#FFFFFF" stroke="#0F172A" stroke-width="1.4" stroke-linejoin="round"/>
+                <line x1="654" y1="324" x2="654" y2="348" stroke="#64748B" stroke-width="1.3" marker-end="url(#f2-arr-g)"/>
+                <path d="M 650 353 L 650 371 L 655 366 L 659 374 L 662 372.5 L 658 365 L 664 365 Z" fill="#FFFFFF" stroke="#0F172A" stroke-width="1.4" stroke-linejoin="round"/>
+
+                <!-- Bottom Bracket -->
+                <path d="M 504 380 L 504 404 L 516 404 M 654 380 L 654 404 L 642 404" fill="none" stroke="#94A3B8" stroke-width="1.3"/>
+                <text x="580" y="408" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="13" font-weight="800" fill="#0F172A">Latent distillation</text>
+
+                <circle r="3.8" fill="#EA580C" filter="url(#f2-glow-o)" class="f2-bead">
+                  <animateMotion dur="1.6s" repeatCount="indefinite"><mpath href="#m-s3-t"/></animateMotion>
+                </circle>
+                <circle r="3.8" fill="#2563EB" filter="url(#f2-glow-b)" class="f2-bead">
+                  <animateMotion dur="1.3s" repeatCount="indefinite"><mpath href="#m-s3-f"/></animateMotion>
+                </circle>
+                <circle r="4.2" fill="#F97316" filter="url(#f2-glow-o)" class="f2-bead">
+                  <animateMotion dur="1.15s" repeatCount="indefinite"><mpath href="#m-s3-align"/></animateMotion>
+                </circle>
+              </g>
+
+              <!-- ==================== STAGE 4: FAST-SLOW COLLABORATION ==================== -->
+              <g class="f2-stage" data-f2="4">
+                <text x="920" y="48" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="14.5" font-weight="800" fill="#0F172A">Fast&ndash;Slow Collaboration</text>
+
+                <!-- Left Warm Handoff Frame -->
+                <rect x="738" y="60" width="134" height="332" rx="14" fill="#FFFBEB" fill-opacity="0.55" stroke="#F59E0B" stroke-width="1.4"/>
+
+                <!-- Left Step t Screen -->
+                <g transform="translate(770, 70)">
+                  <rect x="0" y="0" width="72" height="44" rx="6" fill="#FFFFFF" stroke="#64748B" stroke-width="1.4"/>
+                  <circle cx="9" cy="8" r="2" fill="#EF4444"/><circle cx="15" cy="8" r="2" fill="#F59E0B"/><circle cx="21" cy="8" r="2" fill="#10B981"/>
+                  <rect x="10" y="21" width="22" height="14" rx="3" fill="#2563EB"/><rect x="38" y="21" width="24" height="14" rx="3" fill="#CBD5E1"/>
+                </g>
+                <!-- Next step arrow with crisp white halo over box edge -->
+                <line x1="844" y1="90" x2="902" y2="90" stroke="#64748B" stroke-width="1.4" marker-end="url(#f2-arr-g)"/>
+                <rect x="850" y="71" width="48" height="14" rx="3" fill="#FFFFFF"/>
+                <text x="874" y="81.5" text-anchor="middle" font-family="Inter, sans-serif" font-size="9.5" font-weight="650" fill="#64748B">Next step</text>
+
+                <!-- 8 slots -->
+                <g transform="translate(769, 136)">
+                  <rect x="0" y="0" width="7" height="16" rx="1.8" fill="#DBEAFE" stroke="#3B82F6"/>
+                  <rect x="10" y="0" width="7" height="16" rx="1.8" fill="#DBEAFE" stroke="#3B82F6"/>
+                  <rect x="20" y="0" width="7" height="16" rx="1.8" fill="#DBEAFE" stroke="#3B82F6"/>
+                  <rect x="30" y="0" width="7" height="16" rx="1.8" fill="#DBEAFE" stroke="#3B82F6"/>
+                  <rect x="40" y="0" width="7" height="16" rx="1.8" fill="#BFDBFE" stroke="#2563EB"/>
+                  <rect x="50" y="0" width="7" height="16" rx="1.8" fill="#BFDBFE" stroke="#2563EB"/>
+                  <rect x="60" y="0" width="7" height="16" rx="1.8" fill="#BFDBFE" stroke="#2563EB"/>
+                  <rect x="70" y="0" width="7" height="16" rx="1.8" fill="#BFDBFE" stroke="#2563EB"/>
+                </g>
+                <line x1="808" y1="156" x2="808" y2="191" stroke="#64748B" stroke-width="1.4" marker-end="url(#f2-arr-g)"/>
+
+                <!-- LoRA on backbone (Handoff) -->
+                <rect x="767" y="197" width="82" height="30" rx="8" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.5"/>
+                <circle cx="782" cy="212" r="4.5" fill="#F97316"/>
+                <text x="817" y="216.5" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="800" fill="#1D4ED8">LoRA</text>
+
+                <!-- Fast Uncertain -> Slow -> Plan handoff -->
+                <line x1="784" y1="227" x2="784" y2="262" stroke="#64748B" stroke-width="1.3" marker-end="url(#f2-arr-g)"/>
+                <text x="776" y="276" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="11" font-weight="750" fill="#1D4ED8">&#9889; Fast</text>
+                <!-- Entropy bars -->
+                <g transform="translate(754, 286)">
+                  <rect x="0" y="8" width="12" height="18" rx="2.5" fill="#F97316" class="pulse-soft"/>
+                  <rect x="16" y="2" width="12" height="24" rx="2.5" fill="#EA580C" class="pulse-soft"/>
+                  <rect x="32" y="14" width="12" height="12" rx="2.5" fill="#60A5FA"/>
+                </g>
+                <text x="776" y="328" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.2" font-weight="700" fill="#B45309">Uncertain</text>
+
+                <!-- Arrow to Slow -->
+                <line x1="802" y1="302" x2="824" y2="302" stroke="#EA580C" stroke-width="1.8" marker-end="url(#f2-arr-o)"/>
+                <text x="846" y="280" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="11" font-weight="750" fill="#C2410C">Slow</text>
+                <!-- Crisp minimal Slow agent icon -->
+                <g transform="translate(830, 288)">
+                  <rect x="2" y="6" width="28" height="22" rx="7" fill="#FFFFFF" stroke="#EA580C" stroke-width="1.6"/>
+                  <circle cx="11" cy="17" r="2.5" fill="#0F172A"/><circle cx="21" cy="17" r="2.5" fill="#0F172A"/>
+                  <line x1="16" y1="0" x2="16" y2="6" stroke="#EA580C" stroke-width="1.6"/><circle cx="16" cy="0" r="2" fill="#F97316"/>
+                </g>
+                <!-- Slow action output arrow + cursor AND dashed branch to Plan doc -->
+                <line x1="851" y1="316" x2="851" y2="334" stroke="#EA580C" stroke-width="1.7" marker-end="url(#f2-arr-o)"/>
+                <path d="M 848 339 L 848 355 L 852.5 350.5 L 856 357 L 858.5 355.8 L 855 349.5 L 860 349.5 Z" fill="#FFFFFF" stroke="#0F172A" stroke-width="1.35" stroke-linejoin="round"/>
+                <path d="M 835 316 L 835 362" fill="none" stroke="#EA580C" stroke-width="1.5" stroke-dasharray="3.5 3" marker-end="url(#f2-arr-o)"/>
+                <text x="779" y="382" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="11.2" font-weight="800" fill="#C2410C">Plan handoff</text>
+                <!-- Mini Plan Doc Icon -->
+                <g transform="translate(825, 366)">
+                  <rect x="0" y="0" width="20" height="24" rx="3.5" fill="#FFF7ED" stroke="#EA580C" stroke-width="1.5"/>
+                  <line x1="4" y1="7" x2="16" y2="7" stroke="#FB923C" stroke-width="1.6"/><line x1="4" y1="12" x2="14" y2="12" stroke="#FB923C" stroke-width="1.6"/><line x1="4" y1="17" x2="16" y2="17" stroke="#FB923C" stroke-width="1.6"/>
+                </g>
+
+                <!-- Curved Animated Plan Flight Path -> With plan -->
+                <path d="M 847 378 L 882 378 L 882 146 L 908 146" fill="none" stroke="#EA580C" stroke-width="2" class="flow-line" marker-end="url(#f2-arr-o)"/>
+
+                <!-- RIGHT PAIRED VIEWS (With plan vs No plan) -->
+                <g transform="translate(906, 70)">
+                  <rect x="0" y="0" width="68" height="44" rx="6" fill="#FFFFFF" stroke="#64748B" stroke-width="1.4"/>
+                  <circle cx="9" cy="8" r="2" fill="#EF4444"/><circle cx="15" cy="8" r="2" fill="#F59E0B"/><circle cx="21" cy="8" r="2" fill="#10B981"/>
+                  <rect x="10" y="21" width="16" height="14" rx="2.5" fill="#CBD5E1"/><rect x="30" y="21" width="28" height="14" rx="2.5" fill="#2563EB"/>
+                </g>
+                <line x1="940" y1="114" x2="940" y2="133" stroke="#64748B" stroke-width="1.2" marker-end="url(#f2-arr-g)"/>
+                <line x1="976" y1="90" x2="1022" y2="90" stroke="#94A3B8" stroke-width="1.2" stroke-dasharray="3 3"/>
+                <rect x="979" y="78" width="40" height="24" rx="4" fill="#FFFFFF"/>
+                <text x="999" y="88" text-anchor="middle" font-family="Inter, sans-serif" font-size="9.2" font-weight="700" fill="#64748B">Same</text>
+                <text x="999" y="98.5" text-anchor="middle" font-family="Inter, sans-serif" font-size="9.2" font-weight="700" fill="#64748B">state</text>
+
+                <g transform="translate(1024, 70)">
+                  <rect x="0" y="0" width="68" height="44" rx="6" fill="#FFFFFF" stroke="#64748B" stroke-width="1.4"/>
+                  <circle cx="9" cy="8" r="2" fill="#EF4444"/><circle cx="15" cy="8" r="2" fill="#F59E0B"/><circle cx="21" cy="8" r="2" fill="#10B981"/>
+                  <rect x="10" y="21" width="16" height="14" rx="2.5" fill="#CBD5E1"/><rect x="30" y="21" width="28" height="14" rx="2.5" fill="#2563EB"/>
+                </g>
+                <line x1="1058" y1="114" x2="1058" y2="133" stroke="#64748B" stroke-width="1.2" marker-end="url(#f2-arr-g)"/>
+
+                <!-- With plan label & column -->
+                <text x="940" y="150" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="11.8" font-weight="800" fill="#C2410C">With plan</text>
+                <line x1="940" y1="158" x2="940" y2="191" stroke="#64748B" stroke-width="1.4" marker-end="url(#f2-arr-g)"/>
+                <rect x="900" y="197" width="80" height="30" rx="8" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.5"/>
+                <circle cx="914" cy="212" r="4.5" fill="#F97316"/>
+                <text x="948" y="216.5" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="800" fill="#1D4ED8">LoRA</text>
+                <line x1="940" y1="227" x2="940" y2="270" stroke="#1D4ED8" stroke-width="1.5" marker-end="url(#f2-arr-b)"/>
+
+                <!-- No plan label & column -->
+                <text x="1058" y="150" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="11.8" font-weight="800" fill="#1D4ED8">No plan</text>
+                <line x1="1058" y1="158" x2="1058" y2="191" stroke="#64748B" stroke-width="1.4" marker-end="url(#f2-arr-g)"/>
+                <rect x="1018" y="197" width="80" height="30" rx="8" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.5"/>
+                <circle cx="1032" cy="212" r="4.5" fill="#F97316"/>
+                <text x="1066" y="216.5" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="800" fill="#1D4ED8">LoRA</text>
+                <line x1="1058" y1="227" x2="1058" y2="270" stroke="#1D4ED8" stroke-width="1.5" marker-end="url(#f2-arr-b)"/>
+
+                <!-- Paired Fast State Bars -->
+                <text x="940" y="286" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="750" fill="#1D4ED8">&#9889; Fast</text>
+                <g transform="translate(911, 294)">
+                  <rect x="0" y="0" width="9" height="26" rx="2.2" fill="#1D4ED8"/>
+                  <rect x="12" y="0" width="9" height="26" rx="2.2" fill="#2563EB"/>
+                  <rect x="24" y="0" width="9" height="26" rx="2.2" fill="#3B82F6"/>
+                  <rect x="36" y="0" width="9" height="26" rx="2.2" fill="#60A5FA"/>
+                  <rect x="48" y="0" width="9" height="26" rx="2.2" fill="#1D4ED8"/>
+                </g>
+
+                <text x="1058" y="286" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="750" fill="#1D4ED8">&#9889; Fast</text>
+                <g transform="translate(1029, 294)">
+                  <rect x="0" y="0" width="9" height="26" rx="2.2" fill="#1D4ED8"/>
+                  <rect x="12" y="0" width="9" height="26" rx="2.2" fill="#2563EB"/>
+                  <rect x="24" y="0" width="9" height="26" rx="2.2" fill="#3B82F6"/>
+                  <rect x="36" y="0" width="9" height="26" rx="2.2" fill="#60A5FA"/>
+                  <rect x="48" y="0" width="9" height="26" rx="2.2" fill="#1D4ED8"/>
+                </g>
+
+                <!-- Align states horizontal blue arrow -->
+                <path d="M 974 307 L 1024 307" fill="none" stroke="#1D4ED8" stroke-width="2" class="flow-line" marker-end="url(#f2-arr-b)"/>
+                <text x="999" y="330" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.2" font-weight="700" fill="#475569">Align states</text>
+
+                <!-- Paired Cursors -->
+                <line x1="940" y1="324" x2="940" y2="348" stroke="#64748B" stroke-width="1.3" marker-end="url(#f2-arr-g)"/>
+                <path d="M 936 353 L 936 371 L 941 366 L 945 374 L 948 372.5 L 944 365 L 950 365 Z" fill="#FFFFFF" stroke="#0F172A" stroke-width="1.4" stroke-linejoin="round"/>
+                <line x1="1058" y1="324" x2="1058" y2="348" stroke="#64748B" stroke-width="1.3" marker-end="url(#f2-arr-g)"/>
+                <path d="M 1054 353 L 1054 371 L 1059 366 L 1063 374 L 1066 372.5 L 1062 365 L 1068 365 Z" fill="#FFFFFF" stroke="#0F172A" stroke-width="1.4" stroke-linejoin="round"/>
+
+                <!-- Bottom Bracket -->
+                <path d="M 940 380 L 940 404 L 954 404 M 1058 380 L 1058 404 L 1044 404" fill="none" stroke="#94A3B8" stroke-width="1.3"/>
+                <text x="999" y="408" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="13" font-weight="800" fill="#0F172A">Same action</text>
+
+                <circle r="4.2" fill="#EA580C" filter="url(#f2-glow-o)" class="f2-bead">
+                  <animateMotion dur="2.1s" repeatCount="indefinite"><mpath href="#m-s4-plan"/></animateMotion>
+                </circle>
+                <circle r="3.8" fill="#2563EB" filter="url(#f2-glow-b)" class="f2-bead">
+                  <animateMotion dur="1.3s" repeatCount="indefinite"><mpath href="#m-s4-p1"/></animateMotion>
+                </circle>
+                <circle r="3.8" fill="#2563EB" filter="url(#f2-glow-b)" class="f2-bead">
+                  <animateMotion dur="1.3s" begin="0.25s" repeatCount="indefinite"><mpath href="#m-s4-p2"/></animateMotion>
+                </circle>
+                <circle r="4.0" fill="#1D4ED8" filter="url(#f2-glow-b)" class="f2-bead">
+                  <animateMotion dur="1.15s" repeatCount="indefinite"><mpath href="#m-s4-align"/></animateMotion>
+                </circle>
+              </g>
+            </svg>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ACT IV: Results (Pure Visual Charts) -->
+    <section id="results" class="block">
+      <div class="container">
+        <div class="res-head reveal">
+          <div>
+            <div class="sec-kicker">Results</div>
+            <h2 class="sec-title">Benchmark Summary</h2>
+          </div>
+          <div class="res-tabs" role="tablist" aria-label="Select model scale">
+            <button type="button" class="res-tab active" role="tab" aria-selected="true" data-res-tab="27b">
+              <span class="res-dot win"></span>SkyCUA-27B
+            </button>
+            <button type="button" class="res-tab" role="tab" aria-selected="false" data-res-tab="9b">
+              <span class="res-dot"></span>SkyCUA-9B
+            </button>
+            <button type="button" class="res-tab" role="tab" aria-selected="false" data-res-tab="both">
+              Both (27B + 9B)
+            </button>
+          </div>
+        </div>
+
+        <!-- Panel 1: SkyCUA-27B (Row-Aligned Dual Charts) -->
+        <div class="res-panel active" id="res-panel-27b" data-res-panel="27b">
+          <div class="model-banner">
+            <div class="model-banner-left">
+              <span class="model-tag open">27B</span>
+              <h3>SkyCUA-27B vs. Qwen3.8-27B</h3>
+            </div>
+            <span class="model-banner-meta">Avg 66.9% (+3.6 pp) &middot; 4.33&times; Faster (67.2 vs. 291.1 s/ep)</span>
+          </div>
+
+          <div class="charts-grid reveal">
+            <!-- 27B Chart A: 4 Interactive Benchmarks + Avg -->
+            <div class="chart-card">
+              <h3 class="chart-title">Task Completion (%, Higher &uarr;)</h3>
+              <div class="legend">
+                <span><i class="swatch" style="background:#CBD5E1"></i>Qwen3.8-27B</span>
+                <span><i class="swatch" style="background:#0284C7"></i>SkyCUA-27B (Ours)</span>
+              </div>
+              <svg viewBox="0 0 510 258" width="100%" role="img" aria-label="SkyCUA-27B task completion bar chart across 4 interactive benchmarks and average">
+                <rect x="14" y="182" width="484" height="44" rx="7" fill="#F8FAFC"/>
+                <g stroke="#E2E8F0" stroke-width="1">
+                  <line x1="122" y1="10" x2="122" y2="232"/>
+                  <line x1="197" y1="10" x2="197" y2="232" stroke-dasharray="3 3"/>
+                  <line x1="272" y1="10" x2="272" y2="232" stroke-dasharray="3 3"/>
+                  <line x1="347" y1="10" x2="347" y2="232" stroke-dasharray="3 3"/>
+                  <line x1="422" y1="10" x2="422" y2="232" stroke-dasharray="3 3"/>
+                </g>
+                <g font-family="JetBrains Mono, monospace" font-size="9.8" fill="#94A3B8" text-anchor="middle">
+                  <text x="122" y="248">0%</text><text x="197" y="248">25%</text><text x="272" y="248">50%</text><text x="347" y="248">75%</text><text x="422" y="248">100%</text>
+                </g>
+                <!-- 1. OSWorld-50 -->
+                <text x="114" y="30" text-anchor="end" font-family="Inter, sans-serif" font-size="11.8" font-weight="600" fill="#334155">OSWorld-50</text>
+                <rect class="anim-bar" x="122" y="15" width="172.9" height="10.5" rx="3" fill="#CBD5E1"/>
+                <text x="300" y="24" font-family="JetBrains Mono, monospace" font-size="10" fill="#64748B">57.62%</text>
+                <rect class="anim-bar" x="122" y="27.5" width="196.9" height="11.5" rx="3" fill="#0284C7"/>
+                <text x="324" y="37" font-family="JetBrains Mono, monospace" font-size="10.6" font-weight="700" fill="#059669">65.62% (+8.00)</text>
+                <!-- 2. WebArena-282 -->
+                <text x="114" y="69" text-anchor="end" font-family="Inter, sans-serif" font-size="11.8" font-weight="600" fill="#334155">WebArena-282</text>
+                <rect class="anim-bar" x="122" y="54" width="162.8" height="10.5" rx="3" fill="#CBD5E1"/>
+                <text x="290" y="63" font-family="JetBrains Mono, monospace" font-size="10" fill="#64748B">54.26%</text>
+                <rect class="anim-bar" x="122" y="66.5" width="188.3" height="11.5" rx="3" fill="#0284C7"/>
+                <text x="316" y="76" font-family="JetBrains Mono, monospace" font-size="10.6" font-weight="700" fill="#059669">62.77% (+8.51)</text>
+                <!-- 3. ScaleWoB-162 -->
+                <text x="114" y="108" text-anchor="end" font-family="Inter, sans-serif" font-size="11.8" font-weight="600" fill="#334155">ScaleWoB-162</text>
+                <rect class="anim-bar" x="122" y="93" width="233.3" height="10.5" rx="3" fill="#CBD5E1"/>
+                <text x="361" y="102" font-family="JetBrains Mono, monospace" font-size="10" fill="#64748B">77.78%</text>
+                <rect class="anim-bar" x="122" y="105.5" width="253.7" height="11.5" rx="3" fill="#0284C7"/>
+                <text x="381" y="115" font-family="JetBrains Mono, monospace" font-size="10.6" font-weight="700" fill="#059669">84.57% (+6.79)</text>
+                <!-- 4. WebGames-22 -->
+                <text x="114" y="147" text-anchor="end" font-family="Inter, sans-serif" font-size="11.8" font-weight="600" fill="#334155">WebGames-22</text>
+                <rect class="anim-bar" x="122" y="132" width="190.9" height="10.5" rx="3" fill="#CBD5E1"/>
+                <text x="318" y="141" font-family="JetBrains Mono, monospace" font-size="10" fill="#64748B">63.64%</text>
+                <rect class="anim-bar" x="122" y="144.5" width="163.6" height="11.5" rx="3" fill="#0284C7"/>
+                <text x="291" y="154" font-family="JetBrains Mono, monospace" font-size="10.6" font-weight="700" fill="#B45309">54.55% (-9.09)</text>
+
+                <!-- Hairline separator before Average -->
+                <line x1="20" y1="174" x2="494" y2="174" stroke="#CBD5E1" stroke-width="1" stroke-dasharray="4 3"/>
+
+                <!-- Avg. (63.33% -> 66.88%, +3.55 pp) -->
+                <text x="114" y="208" text-anchor="end" font-family="Inter, sans-serif" font-size="12.2" font-weight="800" fill="#0F172A">Avg.</text>
+                <rect class="anim-bar" x="122" y="191" width="190.0" height="11" rx="3" fill="#CBD5E1"/>
+                <text x="317" y="200.5" font-family="JetBrains Mono, monospace" font-size="10.2" font-weight="600" fill="#64748B">63.3%</text>
+                <rect class="anim-bar" x="122" y="204.5" width="200.6" height="12" rx="3" fill="#0369A1"/>
+                <text x="328" y="214.5" font-family="JetBrains Mono, monospace" font-size="10.8" font-weight="700" fill="#059669">66.9% (+3.6)</text>
+              </svg>
+            </div>
+
+            <!-- 27B Chart B: Row-Aligned Episode Model Time + Avg -->
+            <div class="chart-card">
+              <h3 class="chart-title">Episode Model Time (Lower &darr;)</h3>
+              <div class="legend">
+                <span><i class="swatch" style="background:#CBD5E1"></i>Qwen3.8-27B</span>
+                <span><i class="swatch" style="background:#0EA5E9"></i>SkyCUA-27B (Ours)</span>
+              </div>
+              <svg viewBox="0 0 510 258" width="100%" role="img" aria-label="SkyCUA-27B episode model time chart across 4 interactive benchmarks and average">
+                <rect x="14" y="182" width="484" height="44" rx="7" fill="#F8FAFC"/>
+                <g stroke="#E2E8F0" stroke-width="1">
+                  <line x1="122" y1="10" x2="122" y2="232"/>
+                  <line x1="194" y1="10" x2="194" y2="232" stroke-dasharray="3 3"/>
+                  <line x1="266" y1="10" x2="266" y2="232" stroke-dasharray="3 3"/>
+                  <line x1="338" y1="10" x2="338" y2="232" stroke-dasharray="3 3"/>
+                  <line x1="410" y1="10" x2="410" y2="232" stroke-dasharray="3 3"/>
+                </g>
+                <g font-family="JetBrains Mono, monospace" font-size="9.8" fill="#94A3B8" text-anchor="middle">
+                  <text x="122" y="248">0%</text><text x="194" y="248">25%</text><text x="266" y="248">50%</text><text x="338" y="248">75%</text><text x="410" y="248">100%</text>
+                </g>
+                <!-- 1. OSWorld-50: 307.1s -> 75.9s (24.7%) -->
+                <text x="114" y="30" text-anchor="end" font-family="Inter, sans-serif" font-size="11.8" font-weight="600" fill="#334155">OSWorld-50</text>
+                <rect class="anim-bar" x="122" y="15" width="288" height="10.5" rx="3" fill="#CBD5E1"/>
+                <text x="416" y="24" font-family="JetBrains Mono, monospace" font-size="10" fill="#64748B">307.1 s/ep</text>
+                <rect class="anim-bar" x="122" y="27.5" width="71.2" height="11.5" rx="3" fill="#0EA5E9"/>
+                <text x="199" y="37" font-family="JetBrains Mono, monospace" font-size="10.6" font-weight="700" fill="#0284C7">75.9 s/ep &middot; 4.04&times;</text>
+                <!-- 2. WebArena-282: 134.0s -> 32.8s (24.5%) -->
+                <text x="114" y="69" text-anchor="end" font-family="Inter, sans-serif" font-size="11.8" font-weight="600" fill="#334155">WebArena-282</text>
+                <rect class="anim-bar" x="122" y="54" width="288" height="10.5" rx="3" fill="#CBD5E1"/>
+                <text x="416" y="63" font-family="JetBrains Mono, monospace" font-size="10" fill="#64748B">134.0 s/ep</text>
+                <rect class="anim-bar" x="122" y="66.5" width="70.5" height="11.5" rx="3" fill="#0EA5E9"/>
+                <text x="198" y="76" font-family="JetBrains Mono, monospace" font-size="10.6" font-weight="700" fill="#0284C7">32.8 s/ep &middot; 4.09&times;</text>
+                <!-- 3. ScaleWoB-162: 35.74s -> 8.23s (23.0%) -->
+                <text x="114" y="108" text-anchor="end" font-family="Inter, sans-serif" font-size="11.8" font-weight="600" fill="#334155">ScaleWoB-162</text>
+                <rect class="anim-bar" x="122" y="93" width="288" height="10.5" rx="3" fill="#CBD5E1"/>
+                <text x="416" y="102" font-family="JetBrains Mono, monospace" font-size="10" fill="#64748B">35.74 s/ep</text>
+                <rect class="anim-bar" x="122" y="105.5" width="66.3" height="11.5" rx="3" fill="#0EA5E9"/>
+                <text x="194" y="115" font-family="JetBrains Mono, monospace" font-size="10.6" font-weight="700" fill="#0284C7">8.23 s/ep &middot; 4.34&times;</text>
+                <!-- 4. WebGames-22: 687.4s -> 151.8s (22.1%) -->
+                <text x="114" y="147" text-anchor="end" font-family="Inter, sans-serif" font-size="11.8" font-weight="600" fill="#334155">WebGames-22</text>
+                <rect class="anim-bar" x="122" y="132" width="288" height="10.5" rx="3" fill="#CBD5E1"/>
+                <text x="416" y="141" font-family="JetBrains Mono, monospace" font-size="10" fill="#64748B">687.4 s/ep</text>
+                <rect class="anim-bar" x="122" y="144.5" width="63.6" height="11.5" rx="3" fill="#0EA5E9"/>
+                <text x="192" y="154" font-family="JetBrains Mono, monospace" font-size="10.6" font-weight="700" fill="#0284C7">151.8 s/ep &middot; 4.53&times;</text>
+
+                <!-- Hairline separator before Average -->
+                <line x1="20" y1="174" x2="494" y2="174" stroke="#CBD5E1" stroke-width="1" stroke-dasharray="4 3"/>
+
+                <!-- Avg.: 291.1 s/ep -> 67.2 s/ep (23.1%, 4.33x) -->
+                <text x="114" y="208" text-anchor="end" font-family="Inter, sans-serif" font-size="12.2" font-weight="800" fill="#0F172A">Avg.</text>
+                <rect class="anim-bar" x="122" y="191" width="288" height="11" rx="3" fill="#CBD5E1"/>
+                <text x="416" y="200.5" font-family="JetBrains Mono, monospace" font-size="10.2" font-weight="600" fill="#64748B">291.1 s/ep</text>
+                <rect class="anim-bar" x="122" y="204.5" width="66.5" height="12" rx="3" fill="#0284C7"/>
+                <text x="195" y="214.5" font-family="JetBrains Mono, monospace" font-size="10.8" font-weight="700" fill="#0369A1">67.2 s/ep &middot; 4.33&times;</text>
+              </svg>
+            </div>
+          </div>
+        </div>
+
+        <!-- Panel 2: SkyCUA-9B (Row-Aligned Dual Charts) -->
+        <div class="res-panel" id="res-panel-9b" data-res-panel="9b">
+          <div class="model-banner">
+            <div class="model-banner-left">
+              <span class="model-tag">9B</span>
+              <h3>SkyCUA-9B vs. UI-Venus-2-9B</h3>
+            </div>
+            <span class="model-banner-meta">Avg 57.6% (+1.0 pp) &middot; 4.56&times; Faster (22.6 vs. 103.2 s/ep)</span>
+          </div>
+
+          <div class="charts-grid reveal">
+            <!-- 9B Chart A: 4 Interactive Benchmarks + Avg -->
+            <div class="chart-card">
+              <h3 class="chart-title">Task Completion (%, Higher &uarr;)</h3>
+              <div class="legend">
+                <span><i class="swatch" style="background:#CBD5E1"></i>UI-Venus-2-9B</span>
+                <span><i class="swatch" style="background:#0284C7"></i>SkyCUA-9B (Ours)</span>
+              </div>
+              <svg viewBox="0 0 510 258" width="100%" role="img" aria-label="SkyCUA-9B task completion bar chart across 4 interactive benchmarks and average">
+                <rect x="14" y="182" width="484" height="44" rx="7" fill="#F8FAFC"/>
+                <g stroke="#E2E8F0" stroke-width="1">
+                  <line x1="122" y1="10" x2="122" y2="232"/>
+                  <line x1="197" y1="10" x2="197" y2="232" stroke-dasharray="3 3"/>
+                  <line x1="272" y1="10" x2="272" y2="232" stroke-dasharray="3 3"/>
+                  <line x1="347" y1="10" x2="347" y2="232" stroke-dasharray="3 3"/>
+                  <line x1="422" y1="10" x2="422" y2="232" stroke-dasharray="3 3"/>
+                </g>
+                <g font-family="JetBrains Mono, monospace" font-size="9.8" fill="#94A3B8" text-anchor="middle">
+                  <text x="122" y="248">0%</text><text x="197" y="248">25%</text><text x="272" y="248">50%</text><text x="347" y="248">75%</text><text x="422" y="248">100%</text>
+                </g>
+                <!-- 1. OSWorld-50 -->
+                <text x="114" y="30" text-anchor="end" font-family="Inter, sans-serif" font-size="11.8" font-weight="600" fill="#334155">OSWorld-50</text>
+                <rect class="anim-bar" x="122" y="15" width="154.9" height="10.5" rx="3" fill="#CBD5E1"/>
+                <text x="282" y="24" font-family="JetBrains Mono, monospace" font-size="10" fill="#64748B">51.62%</text>
+                <rect class="anim-bar" x="122" y="27.5" width="160.9" height="11.5" rx="3" fill="#0284C7"/>
+                <text x="288" y="37" font-family="JetBrains Mono, monospace" font-size="10.6" font-weight="700" fill="#059669">53.62% (+2.00)</text>
+                <!-- 2. WebArena-282 -->
+                <text x="114" y="69" text-anchor="end" font-family="Inter, sans-serif" font-size="11.8" font-weight="600" fill="#334155">WebArena-282</text>
+                <rect class="anim-bar" x="122" y="54" width="166.0" height="10.5" rx="3" fill="#CBD5E1"/>
+                <text x="293" y="63" font-family="JetBrains Mono, monospace" font-size="10" fill="#64748B">55.32%</text>
+                <rect class="anim-bar" x="122" y="66.5" width="174.5" height="11.5" rx="3" fill="#0284C7"/>
+                <text x="302" y="76" font-family="JetBrains Mono, monospace" font-size="10.6" font-weight="700" fill="#059669">58.16% (+2.84)</text>
+                <!-- 3. ScaleWoB-162 -->
+                <text x="114" y="108" text-anchor="end" font-family="Inter, sans-serif" font-size="11.8" font-weight="600" fill="#334155">ScaleWoB-162</text>
+                <rect class="anim-bar" x="122" y="93" width="222.2" height="10.5" rx="3" fill="#CBD5E1"/>
+                <text x="350" y="102" font-family="JetBrains Mono, monospace" font-size="10" fill="#64748B">74.07%</text>
+                <rect class="anim-bar" x="122" y="105.5" width="233.3" height="11.5" rx="3" fill="#0284C7"/>
+                <text x="361" y="115" font-family="JetBrains Mono, monospace" font-size="10.6" font-weight="700" fill="#059669">77.78% (+3.71)</text>
+                <!-- 4. WebGames-22 -->
+                <text x="114" y="147" text-anchor="end" font-family="Inter, sans-serif" font-size="11.8" font-weight="600" fill="#334155">WebGames-22</text>
+                <rect class="anim-bar" x="122" y="132" width="136.4" height="10.5" rx="3" fill="#CBD5E1"/>
+                <text x="264" y="141" font-family="JetBrains Mono, monospace" font-size="10" fill="#64748B">45.45%</text>
+                <rect class="anim-bar" x="122" y="144.5" width="122.7" height="11.5" rx="3" fill="#0284C7"/>
+                <text x="250" y="154" font-family="JetBrains Mono, monospace" font-size="10.6" font-weight="700" fill="#B45309">40.91% (-4.54)</text>
+
+                <!-- Hairline separator before Average -->
+                <line x1="20" y1="174" x2="494" y2="174" stroke="#CBD5E1" stroke-width="1" stroke-dasharray="4 3"/>
+
+                <!-- Avg. (56.61% -> 57.62%, +1.00 pp) -->
+                <text x="114" y="208" text-anchor="end" font-family="Inter, sans-serif" font-size="12.2" font-weight="800" fill="#0F172A">Avg.</text>
+                <rect class="anim-bar" x="122" y="191" width="169.8" height="11" rx="3" fill="#CBD5E1"/>
+                <text x="297" y="200.5" font-family="JetBrains Mono, monospace" font-size="10.2" font-weight="600" fill="#64748B">56.6%</text>
+                <rect class="anim-bar" x="122" y="204.5" width="172.9" height="12" rx="3" fill="#0369A1"/>
+                <text x="301" y="214.5" font-family="JetBrains Mono, monospace" font-size="10.8" font-weight="700" fill="#059669">57.6% (+1.0)</text>
+              </svg>
+            </div>
+
+            <!-- 9B Chart B: Row-Aligned Episode Model Time + Avg -->
+            <div class="chart-card">
+              <h3 class="chart-title">Episode Model Time (Lower &darr;)</h3>
+              <div class="legend">
+                <span><i class="swatch" style="background:#CBD5E1"></i>UI-Venus-2-9B</span>
+                <span><i class="swatch" style="background:#0EA5E9"></i>SkyCUA-9B (Ours)</span>
+              </div>
+              <svg viewBox="0 0 510 258" width="100%" role="img" aria-label="SkyCUA-9B episode model time chart across 4 interactive benchmarks and average">
+                <rect x="14" y="182" width="484" height="44" rx="7" fill="#F8FAFC"/>
+                <g stroke="#E2E8F0" stroke-width="1">
+                  <line x1="122" y1="10" x2="122" y2="232"/>
+                  <line x1="194" y1="10" x2="194" y2="232" stroke-dasharray="3 3"/>
+                  <line x1="266" y1="10" x2="266" y2="232" stroke-dasharray="3 3"/>
+                  <line x1="338" y1="10" x2="338" y2="232" stroke-dasharray="3 3"/>
+                  <line x1="410" y1="10" x2="410" y2="232" stroke-dasharray="3 3"/>
+                </g>
+                <g font-family="JetBrains Mono, monospace" font-size="9.8" fill="#94A3B8" text-anchor="middle">
+                  <text x="122" y="248">0%</text><text x="194" y="248">25%</text><text x="266" y="248">50%</text><text x="338" y="248">75%</text><text x="410" y="248">100%</text>
+                </g>
+                <!-- 1. OSWorld-50: 138.1s -> 35.1s (25.4%) -->
+                <text x="114" y="30" text-anchor="end" font-family="Inter, sans-serif" font-size="11.8" font-weight="600" fill="#334155">OSWorld-50</text>
+                <rect class="anim-bar" x="122" y="15" width="288" height="10.5" rx="3" fill="#CBD5E1"/>
+                <text x="416" y="24" font-family="JetBrains Mono, monospace" font-size="10" fill="#64748B">138.1 s/ep</text>
+                <rect class="anim-bar" x="122" y="27.5" width="73.2" height="11.5" rx="3" fill="#0EA5E9"/>
+                <text x="201" y="37" font-family="JetBrains Mono, monospace" font-size="10.6" font-weight="700" fill="#0284C7">35.1 s/ep &middot; 3.93&times;</text>
+                <!-- 2. WebArena-282: 38.8s -> 21.2s (54.7%) -->
+                <text x="114" y="69" text-anchor="end" font-family="Inter, sans-serif" font-size="11.8" font-weight="600" fill="#334155">WebArena-282</text>
+                <rect class="anim-bar" x="122" y="54" width="288" height="10.5" rx="3" fill="#CBD5E1"/>
+                <text x="416" y="63" font-family="JetBrains Mono, monospace" font-size="10" fill="#64748B">38.77 s/ep</text>
+                <rect class="anim-bar" x="122" y="66.5" width="157.5" height="11.5" rx="3" fill="#0EA5E9"/>
+                <text x="285" y="76" font-family="JetBrains Mono, monospace" font-size="10.6" font-weight="700" fill="#0284C7">21.2 s/ep &middot; 1.83&times;</text>
+                <!-- 3. ScaleWoB-162: 18.7s -> 2.78s (14.8%) -->
+                <text x="114" y="108" text-anchor="end" font-family="Inter, sans-serif" font-size="11.8" font-weight="600" fill="#334155">ScaleWoB-162</text>
+                <rect class="anim-bar" x="122" y="93" width="288" height="10.5" rx="3" fill="#CBD5E1"/>
+                <text x="416" y="102" font-family="JetBrains Mono, monospace" font-size="10" fill="#64748B">18.73 s/ep</text>
+                <rect class="anim-bar" x="122" y="105.5" width="42.7" height="11.5" rx="3" fill="#0EA5E9"/>
+                <text x="171" y="115" font-family="JetBrains Mono, monospace" font-size="10.6" font-weight="700" fill="#0284C7">2.78 s/ep &middot; 6.74&times;</text>
+                <!-- 4. WebGames-22: 217.2s -> 31.4s (14.5%) -->
+                <text x="114" y="147" text-anchor="end" font-family="Inter, sans-serif" font-size="11.8" font-weight="600" fill="#334155">WebGames-22</text>
+                <rect class="anim-bar" x="122" y="132" width="288" height="10.5" rx="3" fill="#CBD5E1"/>
+                <text x="416" y="141" font-family="JetBrains Mono, monospace" font-size="10" fill="#64748B">217.2 s/ep</text>
+                <rect class="anim-bar" x="122" y="144.5" width="41.6" height="11.5" rx="3" fill="#0EA5E9"/>
+                <text x="170" y="154" font-family="JetBrains Mono, monospace" font-size="10.6" font-weight="700" fill="#0284C7">31.4 s/ep &middot; 6.92&times;</text>
+
+                <!-- Hairline separator before Average -->
+                <line x1="20" y1="174" x2="494" y2="174" stroke="#CBD5E1" stroke-width="1" stroke-dasharray="4 3"/>
+
+                <!-- Avg.: 103.2 s/ep -> 22.6 s/ep (21.9%, 4.56x) -->
+                <text x="114" y="208" text-anchor="end" font-family="Inter, sans-serif" font-size="12.2" font-weight="800" fill="#0F172A">Avg.</text>
+                <rect class="anim-bar" x="122" y="191" width="288" height="11" rx="3" fill="#CBD5E1"/>
+                <text x="416" y="200.5" font-family="JetBrains Mono, monospace" font-size="10.2" font-weight="600" fill="#64748B">103.2 s/ep</text>
+                <rect class="anim-bar" x="122" y="204.5" width="63.1" height="12" rx="3" fill="#0284C7"/>
+                <text x="191" y="214.5" font-family="JetBrains Mono, monospace" font-size="10.8" font-weight="700" fill="#0369A1">22.6 s/ep &middot; 4.56&times;</text>
+              </svg>
+            </div>
+          </div>
+        </div>
+
+        <!-- Collapsible Real-Time High-Frequency Visual Charts (Collapsed by Default) -->
+        <details class="rt-collapse reveal" id="rt-collapse">
+          <summary>
+            <div class="rt-sum-left">
+              <span class="rt-sum-title">Real-Time Benchmarks</span>
+              <span class="rt-sum-sub">Reactive: Click, Aim &amp; Arena &middot; 24 FPS Games: QuickGameBench &middot; 60 FPS Games: Arcade</span>
+            </div>
+            <span class="rt-sum-toggle">
+              <span class="lbl-closed">Expand</span>
+              <span class="lbl-open">Collapse</span>
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7.5L10 12.5L15 7.5"/></svg>
+            </span>
+          </summary>
+
+          <div class="rt-grid">
+          <!-- RT Card 1: Reactive Pointing & Visual Arena (9B & 27B) -->
+          <div class="rt-card">
+            <div class="rt-card-head">
+              <h3>Reactive: Click, Aim &amp; Arena</h3>
+              <span class="model-tag">9B &amp; 27B</span>
+            </div>
+            <svg viewBox="0 0 340 232" width="100%" role="img" aria-label="Reactive benchmarks: Click Grid, Aim Trainer, and Skydive-Arena">
+              <!-- Click Grid (CPM, max 600 -> 186px) -->
+              <text x="0" y="13" font-family="Inter, sans-serif" font-size="11" font-weight="700" fill="#334155">Click Grid (16&times;16) &middot; CPM &uarr;</text>
+              <rect class="anim-bar" x="0" y="19" width="173" height="11.5" rx="3" fill="#0284C7"/>
+              <text x="179" y="28.5" font-family="JetBrains Mono, monospace" font-size="10.2" font-weight="700" fill="#0284C7">9B 558 (3.65&times;)</text>
+              <rect class="anim-bar" x="0" y="33.5" width="81.2" height="11.5" rx="3" fill="#059669"/>
+              <text x="87" y="43" font-family="JetBrains Mono, monospace" font-size="10.2" font-weight="700" fill="#059669">27B 262 (1.71&times;)</text>
+              <rect class="anim-bar" x="0" y="48" width="47.4" height="10" rx="3" fill="#CBD5E1"/>
+              <text x="53" y="56.5" font-family="JetBrains Mono, monospace" font-size="9.6" fill="#64748B">Skydive 153 CPM</text>
+
+              <!-- Aim Trainer (ms/target, lower better, ref 540ms -> 186px) -->
+              <text x="0" y="86" font-family="Inter, sans-serif" font-size="11" font-weight="700" fill="#334155">Aim Trainer &middot; ms/target &darr;</text>
+              <rect class="anim-bar" x="0" y="92" width="71.7" height="11.5" rx="3" fill="#0284C7"/>
+              <text x="78" y="101.5" font-family="JetBrains Mono, monospace" font-size="10.2" font-weight="700" fill="#0284C7">9B 208.3 ms (2.42&times;)</text>
+              <rect class="anim-bar" x="0" y="106.5" width="108.6" height="11.5" rx="3" fill="#059669"/>
+              <text x="115" y="116" font-family="JetBrains Mono, monospace" font-size="10.2" font-weight="700" fill="#059669">27B 315.3 ms (1.60&times;)</text>
+              <rect class="anim-bar" x="0" y="121" width="173.6" height="10" rx="3" fill="#CBD5E1"/>
+              <text x="180" y="129.5" font-family="JetBrains Mono, monospace" font-size="9.6" fill="#64748B">Skydive 504 ms</text>
+
+              <!-- Table 2, Skydive-Arena Visual-3 -->
+              <text x="0" y="154" font-family="Inter, sans-serif" font-size="11" font-weight="700" fill="#334155">Skydive-Arena (Visual-3) &uarr;</text>
+              <rect class="anim-bar" x="0" y="160" width="17.5" height="11.5" rx="3" fill="#0284C7"/>
+              <text x="24" y="169.5" font-family="JetBrains Mono, monospace" font-size="10.2" font-weight="700" fill="#0284C7">9B 76.7</text>
+              <rect class="anim-bar" x="0" y="174.5" width="10.3" height="11.5" rx="3" fill="#059669"/>
+              <text x="17" y="184" font-family="JetBrains Mono, monospace" font-size="10.2" font-weight="700" fill="#059669">27B 45.0</text>
+              <rect class="anim-bar" x="0" y="189" width="184" height="10" rx="3" fill="#CBD5E1"/>
+              <text x="190" y="197.5" font-family="JetBrains Mono, monospace" font-size="9.6" fill="#64748B">Skydive 807.3</text>
+            </svg>
+          </div>
+
+          <!-- RT Card 2: 24 FPS Games: QuickGameBench (9B & 27B) -->
+          <div class="rt-card">
+            <div class="rt-card-head">
+              <h3>24 FPS Games: QuickGameBench</h3>
+              <span class="model-tag open">9B &amp; 27B</span>
+            </div>
+            <svg viewBox="0 0 340 232" width="100%" role="img" aria-label="24 FPS Games QuickGameBench scores for SkyCUA-9B and SkyCUA-27B">
+              <!-- Marsh Shot (clear time s, lower better, ref 11s -> 186px) -->
+              <text x="0" y="13" font-family="Inter, sans-serif" font-size="11" font-weight="700" fill="#334155">Marsh Shot &middot; Clear Time &darr;</text>
+              <rect class="anim-bar" x="0" y="19" width="21.1" height="11.5" rx="3" fill="#0284C7"/>
+              <text x="27" y="28.5" font-family="JetBrains Mono, monospace" font-size="10.2" font-weight="700" fill="#0284C7">9B 1.25 s (8.7&times;)</text>
+              <rect class="anim-bar" x="0" y="33.5" width="31.1" height="11.5" rx="3" fill="#059669"/>
+              <text x="37" y="43" font-family="JetBrains Mono, monospace" font-size="10.2" font-weight="700" fill="#059669">27B 1.84 s (5.9&times;)</text>
+              <rect class="anim-bar" x="0" y="48" width="184.0" height="10" rx="3" fill="#CBD5E1"/>
+              <text x="190" y="56.5" font-family="JetBrains Mono, monospace" font-size="9.6" fill="#64748B">Skydive 10.88 s</text>
+
+              <!-- Reef Keeper (0..1 -> 184px) -->
+              <text x="0" y="86" font-family="Inter, sans-serif" font-size="11" font-weight="700" fill="#334155">Reef Keeper &middot; Score &uarr;</text>
+              <rect class="anim-bar" x="0" y="92" width="184" height="11.5" rx="3" fill="#0284C7"/>
+              <text x="190" y="101.5" font-family="JetBrains Mono, monospace" font-size="10.2" font-weight="700" fill="#0284C7">9B 1.00 (Full clear)</text>
+              <rect class="anim-bar" x="0" y="106.5" width="184" height="11.5" rx="3" fill="#059669"/>
+              <text x="190" y="116" font-family="JetBrains Mono, monospace" font-size="10.2" font-weight="700" fill="#059669">27B 1.00 (Full clear)</text>
+              <rect class="anim-bar" x="0" y="121" width="98.1" height="10" rx="3" fill="#CBD5E1"/>
+              <text x="104" y="129.5" font-family="JetBrains Mono, monospace" font-size="9.6" fill="#64748B">Skydive 0.533</text>
+
+              <!-- Table 2, Bounce Catch -->
+              <text x="0" y="154" font-family="Inter, sans-serif" font-size="11" font-weight="700" fill="#334155">Bounce Catch &middot; Score &uarr;</text>
+              <rect class="anim-bar" x="0" y="160" width="184" height="11.5" rx="3" fill="#0284C7"/>
+              <text x="190" y="169.5" font-family="JetBrains Mono, monospace" font-size="10.2" font-weight="700" fill="#0284C7">9B 1.00</text>
+              <rect class="anim-bar" x="0" y="174.5" width="5.52" height="11.5" rx="3" fill="#059669"/>
+              <text x="12" y="184" font-family="JetBrains Mono, monospace" font-size="10.2" font-weight="700" fill="#059669">27B 0.03</text>
+              <rect class="anim-bar" x="0" y="189" width="184" height="10" rx="3" fill="#CBD5E1"/>
+              <text x="190" y="197.5" font-family="JetBrains Mono, monospace" font-size="9.6" fill="#64748B">Skydive 1.00</text>
+            </svg>
+          </div>
+
+          <!-- RT Card 3: 60 FPS Games: Arcade (9B) -->
+          <div class="rt-card">
+            <div class="rt-card-head">
+              <h3>60 FPS Games: Arcade</h3>
+              <span class="model-tag">9B</span>
+            </div>
+            <svg viewBox="0 0 340 232" width="100%" role="img" aria-label="60 FPS Games 1x scores comparing SkyCUA-9B against Native Direct and Native Think 9B">
+              <!-- Fruit Blitz (max 105 -> 184px) -->
+              <text x="0" y="13" font-family="Inter, sans-serif" font-size="11" font-weight="700" fill="#334155">Fruit Blitz (20s, Seed 42) &uarr;</text>
+              <rect class="anim-bar" x="0" y="19" width="119.2" height="11.5" rx="3" fill="#0284C7"/>
+              <text x="125" y="28.5" font-family="JetBrains Mono, monospace" font-size="10.2" font-weight="700" fill="#0284C7">SkyCUA 68 (69 ms)</text>
+              <rect class="anim-bar" x="0" y="33.5" width="85.9" height="10" rx="3" fill="#94A3B8"/>
+              <text x="92" y="42" font-family="JetBrains Mono, monospace" font-size="9.6" fill="#475569">Native Direct 49 (135 ms)</text>
+              <rect class="anim-bar" x="0" y="46.5" width="4" height="9.5" rx="2" fill="#CBD5E1"/>
+              <text x="10" y="54.5" font-family="JetBrains Mono, monospace" font-size="9.4" fill="#94A3B8">Native Think 0 (6,763 ms)</text>
+
+              <!-- Whac-A-Mole (max 105 -> 184px) -->
+              <text x="0" y="86" font-family="Inter, sans-serif" font-size="11" font-weight="700" fill="#334155">Whac-A-Mole (20s, Seed 42) &uarr;</text>
+              <rect class="anim-bar" x="0" y="92" width="173.5" height="11.5" rx="3" fill="#0284C7"/>
+              <text x="180" y="101.5" font-family="JetBrains Mono, monospace" font-size="10.2" font-weight="700" fill="#0284C7">SkyCUA 99 (68 ms)</text>
+              <rect class="anim-bar" x="0" y="106.5" width="152.5" height="10" rx="3" fill="#94A3B8"/>
+              <text x="159" y="115" font-family="JetBrains Mono, monospace" font-size="9.6" fill="#475569">Native Direct 87 (136 ms)</text>
+              <rect class="anim-bar" x="0" y="119.5" width="5.3" height="9.5" rx="2" fill="#CBD5E1"/>
+              <text x="11" y="127.5" font-family="JetBrains Mono, monospace" font-size="9.4" fill="#94A3B8">Native Think 3 (1,684 ms)</text>
+
+              <!-- Neon Breakout (max 105 -> 184px) -->
+              <text x="0" y="159" font-family="Inter, sans-serif" font-size="11" font-weight="700" fill="#334155">Neon Breakout (25s, Seed 42) &uarr;</text>
+              <rect class="anim-bar" x="0" y="165" width="166.5" height="11.5" rx="3" fill="#0284C7"/>
+              <text x="173" y="174.5" font-family="JetBrains Mono, monospace" font-size="10.2" font-weight="700" fill="#0284C7">SkyCUA 95 (68 ms)</text>
+              <rect class="anim-bar" x="0" y="179.5" width="143.7" height="10" rx="3" fill="#94A3B8"/>
+              <text x="150" y="188" font-family="JetBrains Mono, monospace" font-size="9.6" fill="#475569">Native Direct 82 (136 ms)</text>
+              <rect class="anim-bar" x="0" y="192.5" width="21.0" height="9.5" rx="2" fill="#CBD5E1"/>
+              <text x="27" y="200.5" font-family="JetBrains Mono, monospace" font-size="9.4" fill="#94A3B8">Native Think 12 (555 ms)</text>
+            </svg>
+          </div>
+        </div>
+        </details>
+      </div>
+    </section>
+
+    <!-- BibTeX -->
+    <section id="bibtex" class="block">
+      <div class="container-narrow">
+        <div class="sec-head reveal" style="margin-bottom:16px;">
+          <h2 class="sec-title">BibTeX</h2>
+        </div>
+        <div class="bib-card reveal">
+          <button class="copy-btn" id="copy-bib" type="button">Copy</button>
+<pre id="bib-text">@article{guo2026skycua,
+  title   = {{SkyCUA}: Towards Real-Time Computer-Use Agents},
+  author  = {Guo, Yuhan and Wang, Pengfei and Shi, Qiankun and Ji, Feng and Qi, Wang and He, Yidong and Xie, Sicong and Zhang, Guannan and Jin, Xin and Zeng, Wenjun},
+  journal = {arXiv preprint arXiv:2612.48821},
+  year    = {2026},
+  eprint  = {2612.48821},
+  archivePrefix = {arXiv},
+  primaryClass = {cs.CL},
+  url     = {https://arxiv.org/abs/2612.48821}
+}</pre>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container footer-inner">
+      <div><strong><svg class="sky-s" viewBox="0 0 124.4 108" fill="none" aria-hidden="true"><path d="M45.60 2.40 L121.80 2.40 L103.80 37.00 L74.60 37.00 L86.60 19.80 L33.60 47.80 L57.40 55.40 L50.20 64.80 L30.00 64.80 L13.20 48.20 L20.40 26.80 Z" fill="#222122" fill-rule="evenodd"/><path d="M70.00 44.00 L93.80 44.00 L112.60 62.60 L104.80 85.20 L83.00 105.60 L2.40 105.60 L20.00 72.00 L45.00 72.00 L27.60 94.80 L90.40 55.40 L67.20 47.80 Z" fill="#FF7000" fill-rule="evenodd"/></svg><span class="sr-only">S</span>kyCUA</strong></div>
+      <div>Unedited 1&times; real-time recordings.</div>
+    </div>
+  </footer>
+
+  <!-- Fullscreen HD Video Lightbox -->
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Full-resolution video preview">
+    <div class="lb-inner">
+      <div class="lb-bar">
+        <span id="lb-title">SkyCUA HD Video</span>
+        <button type="button" class="lb-close" id="lb-close">ESC &middot; Close</button>
+      </div>
+      <video id="lb-video" class="lb-video" controls autoplay muted loop playsinline></video>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      // 1. Sticky topbar border on scroll
+      const bar = document.getElementById('topbar');
+      window.addEventListener('scroll', () => bar.classList.toggle('scrolled', window.scrollY > 8), { passive: true });
+
+      // 2. Smooth scroll reveals
+      if ('IntersectionObserver' in window) {
+        const rev = new IntersectionObserver((entries) => {
+          entries.forEach((e) => {
+            if (e.isIntersecting) {
+              e.target.classList.add('in');
+              rev.unobserve(e.target);
+            }
+          });
+        }, { threshold: 0.12 });
+        document.querySelectorAll('.reveal').forEach((el) => rev.observe(el));
+      } else {
+        document.querySelectorAll('.reveal').forEach((el) => el.classList.add('in'));
+      }
+
+      // Delay poster requests until the project directory URL is resolved.
+      document.querySelectorAll('video[data-poster]').forEach(v => {
+        v.poster = v.dataset.poster;
+      });
+
+      // 3. Viewport-aware video autoplay
+      function tryPlay(v) {
+        if (!v) return;
+        v.muted = true;
+        const p = v.play();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+      }
+      if ('IntersectionObserver' in window) {
+        const io = new IntersectionObserver((entries) => {
+          entries.forEach((entry) => {
+            const v = entry.target;
+            const panel = v.closest('.tab-panel');
+            if (panel && !panel.classList.contains('active')) { v.pause(); return; }
+            const tile = v.closest('.wall-tile');
+            if (tile && tile.parentElement && tile.parentElement.classList.contains('mode-2x2') && tile.dataset.top4 !== '1') {
+              v.pause(); return;
+            }
+            if (entry.isIntersecting) {
+              if (v.dataset.userPaused !== '1') tryPlay(v);
+            } else {
+              v.pause();
+            }
+          });
+        }, { threshold: 0.05, rootMargin: '360px 0px' });
+        document.querySelectorAll('video.auto-video').forEach((v) => {
+          io.observe(v);
+          v.addEventListener('pause', () => {
+            const r = v.getBoundingClientRect();
+            if (r.bottom > 0 && r.top < window.innerHeight && !v.ended) v.dataset.userPaused = '1';
+          });
+          v.addEventListener('play', () => { v.dataset.userPaused = '0'; });
+        });
+      }
+
+      // 4. Unified All-Platform & Real-Time Cinema Hub (27B + 9B Dual-Scale)
+      const DEMO_GROUPS = {
+        skydive: {
+          mat: 'dark',
+          defaultScale: '9b',
+          scales: {
+            '9b': [
+              { src: './assets/videos/skydive_marsh_shot.mp4', poster: './assets/videos/skydive_marsh_shot.jpg', name: 'Marsh Shot', badge: '8.7×', kind: 'win', title: 'Marsh Shot · SkyCUA-9B vs. OpenAI Skydive', desc: 'SkyCUA-9B clears all 5 waves in 1.25s vs. OpenAI Skydive 10.88s.', chips: [['win', '8.7× Faster'], ['fast', '1.25s vs. 10.88s']] },
+              { src: './assets/videos/skydive_reef_keeper.mp4', poster: './assets/videos/skydive_reef_keeper.jpg', name: 'Reef Keeper', badge: '1.00', kind: 'win', title: 'Reef Keeper · SkyCUA-9B vs. OpenAI Skydive', desc: 'SkyCUA-9B scores 1.00 on Reef Keeper. Skydive scores 0.533 in Table 2.', chips: [['win', '1.00 vs. 0.533'], ['fast', 'Full 43s Clear']] },
+              { src: './assets/videos/skydive_aim_trainer.mp4', poster: './assets/videos/skydive_aim_trainer.jpg', name: 'Aim Trainer', badge: '2.42×', kind: 'win', title: 'Aim Trainer · SkyCUA-9B vs. OpenAI Skydive', desc: 'SkyCUA-9B averages 208.3 ms/target vs. OpenAI Skydive 504 ms/target.', chips: [['win', '2.42× Faster'], ['fast', '208.3 ms vs. 504 ms']] },
+              { src: './assets/videos/skydive_click_grid.mp4', poster: './assets/videos/skydive_click_grid.jpg', name: 'Click Grid', badge: '3.65×', kind: 'win', title: 'Click Grid (16×16) · SkyCUA-9B vs. OpenAI Skydive', desc: 'SkyCUA-9B achieves 558 CPM mean (570 peak, 100% hit) vs. Skydive 153 CPM.', chips: [['win', '3.65× Faster'], ['fast', '558 CPM vs. 153 CPM']] }
+            ],
+            '27b': [
+              { src: './assets/videos/skydive_27b_marsh_shot.mp4', poster: './assets/videos/skydive_27b_marsh_shot.jpg', name: 'Marsh Shot', badge: '5.9×', kind: 'win', title: 'Marsh Shot · SkyCUA-27B vs. OpenAI Skydive', desc: 'SkyCUA-27B clears all 5 waves in 1.84s vs. OpenAI Skydive 10.88s.', chips: [['win', '5.9× Faster'], ['fast', '1.84s vs. 10.88s']] },
+              { src: './assets/videos/skydive_27b_reef_keeper.mp4', poster: './assets/videos/skydive_27b_reef_keeper.jpg', name: 'Reef Keeper', badge: '1.00', kind: 'win', title: 'Reef Keeper · SkyCUA-27B vs. OpenAI Skydive', desc: 'SkyCUA-27B scores 1.00 on Reef Keeper. Skydive scores 0.533 in Table 2.', chips: [['win', '1.00 vs. 0.533'], ['fast', 'Full 43s Clear']] },
+              { src: './assets/videos/skydive_27b_aim_trainer.mp4', poster: './assets/videos/skydive_27b_aim_trainer.jpg', name: 'Aim Trainer', badge: '1.6×', kind: 'win', title: 'Aim Trainer · SkyCUA-27B vs. OpenAI Skydive', desc: 'SkyCUA-27B averages 315.3 ms/target vs. OpenAI Skydive 504 ms/target.', chips: [['win', '1.6× Faster'], ['fast', '315.3 ms vs. 504 ms']] },
+              { src: './assets/videos/skydive_27b_click_grid.mp4', poster: './assets/videos/skydive_27b_click_grid.jpg', name: 'Click Grid', badge: '1.7×', kind: 'win', title: 'Click Grid (16×16) · SkyCUA-27B vs. OpenAI Skydive', desc: 'SkyCUA-27B reaches 262 CPM mean (276 peak, 100% hit) vs. Skydive 153 CPM.', chips: [['win', '1.7× Faster'], ['fast', '262 CPM vs. 153 CPM']] }
+            ]
+          }
+        },
+        desktop: {
+          mat: 'light',
+          defaultScale: '27b',
+          scales: {
+            '27b': [
+              { src: './assets/videos/act2_27b_desk_writer.mp4', poster: './assets/videos/act2_27b_desk_writer.jpg', name: 'Writer Spacing', badge: '12.6×', kind: 'fast', title: 'LibreOffice Writer · Double-Space Formatting (27B vs. 27B)', desc: 'SkyCUA-27B executes 12 pure fast steps + 1 finish check (16.2s) vs. Native 27B (204.6s).', chips: [['win', '12.6× Faster'], ['fast', '12 Fast · 1 Verify']] },
+              { src: './assets/videos/act2_27b_desk_gimp.mp4', poster: './assets/videos/act2_27b_desk_gimp.jpg', name: 'GIMP Vibrancy', badge: '7.3×', kind: 'slow', title: 'GIMP · Photo Vibrancy Enhancement (27B vs. 27B)', desc: '1 slow thinking step unblocks color adjustment (10.0s PASS) vs. Native 27B failure (73.1s).', chips: [['win', '7.3× · Solved vs. Fail'], ['slow', '1 Slow Thinking']] },
+              { src: './assets/videos/act2_27b_desk_multiapp.mp4', poster: './assets/videos/act2_27b_desk_multiapp.jpg', name: 'Multi-App Save', badge: '13.5×', kind: 'slow', title: 'Multi-App · Document Workflow & Save (27B vs. 27B)', desc: '13 fast steps + 2 slow thinking steps finish in 28.6s vs. Native 27B (385.6s).', chips: [['win', '13.5× Faster'], ['slow', '2 Slow Thinking']] },
+              { src: './assets/videos/act2_27b_desk_conda.mp4', poster: './assets/videos/act2_27b_desk_conda.jpg', name: 'Install Conda', badge: 'Solved', kind: 'slow', title: 'Multi-App · Install Conda 4.12 (27B vs. 27B)', desc: '22 fast steps + 3 slow thinking steps solve the full terminal setup (35.0s) vs. Native 27B fail.', chips: [['win', 'Solved vs. Fail'], ['slow', '22 Fast · 3 Thinking']] }
+            ],
+            '9b': [
+              { src: './assets/videos/act2_desk_fast_impress.mp4', poster: './assets/videos/act2_desk_fast_impress.jpg', name: 'Impress Styling', badge: '12.8×', kind: 'fast', title: 'LibreOffice Impress · Slide Styling (9B vs. 9B)', desc: 'SkyCUA-9B finishes 14 fast steps (3.64s, 0 slow) vs. same-base Native 9B failure (46.6s).', chips: [['win', '12.8× · Solved vs. Fail'], ['fast', '14 Fast · 0 Slow']] },
+              { src: './assets/videos/act2_desk_fast_gimp.mp4', poster: './assets/videos/act2_desk_fast_gimp.jpg', name: 'GIMP Photo', badge: '55.7×', kind: 'fast', title: 'GIMP · Photo Vibrancy (9B vs. 9B)', desc: 'SkyCUA-9B finishes 6 fast steps (1.29s, 0 slow) vs. same-base Native 9B failure (71.9s).', chips: [['win', '55.7× · Solved vs. Fail'], ['fast', '6 Fast · 0 Slow']] },
+              { src: './assets/videos/act2_desk_rescue_chrome.mp4', poster: './assets/videos/act2_desk_rescue_chrome.jpg', name: 'Chrome Ctrl+A', badge: '6.4×', kind: 'slow', title: 'Chrome · Ctrl+A Shortcut (9B vs. 9B)', desc: '1 slow thinking step triggers Ctrl+A (1.54s) to finish in 7.14s vs. same-base Native 9B (46.0s).', chips: [['win', '6.4× Faster'], ['slow', '1 Slow Thinking']] },
+              { src: './assets/videos/act2_desk_rescue_impress.mp4', poster: './assets/videos/act2_desk_rescue_impress.jpg', name: 'Impress Loop', badge: '116×', kind: 'slow', title: 'Impress · Loop Recovery (9B vs. 9B)', desc: '1 slow thinking TripleClick breaks a loop and finishes in 5.62s vs. Native 9B 100-step fail (652.3s).', chips: [['win', '116× · Solved vs. Fail'], ['slow', '1 Slow Thinking']] }
+            ]
+          }
+        },
+        web: {
+          mat: 'light',
+          defaultScale: '27b',
+          scales: {
+            '27b': [
+              { src: './assets/videos/act2_27b_web_figma.mp4', poster: './assets/videos/act2_27b_web_figma.jpg', name: 'Figma Font', badge: '41.4×', kind: 'slow', title: 'Figma · Typography Edit (27B vs. 27B)', desc: '1 slow thinking double-click solves the task in 3.89s vs. Native 27B 30-step fail (161.2s).', chips: [['win', '41.4× · Solved vs. Fail'], ['slow', '1 Slow Thinking']] },
+              { src: './assets/videos/act2_27b_web_handshake.mp4', poster: './assets/videos/act2_27b_web_handshake.jpg', name: 'Handshake', badge: '26.1×', kind: 'fast', title: 'Handshake · Career Exploration (27B vs. 27B)', desc: '15 pure fast steps + 1 finish check finish in 7.22s vs. Native 27B 30-step fail (188.8s).', chips: [['win', '26.1× · Solved vs. Fail'], ['fast', '15 Fast · 1 Verify']] },
+              { src: './assets/videos/act2_27b_web_elation.mp4', poster: './assets/videos/act2_27b_web_elation.jpg', name: 'Elation Rx', badge: '10.5×', kind: 'slow', title: 'Elation · Prescription Workflow (27B vs. 27B)', desc: '12 fast steps + 1 slow thinking scroll solve in 8.76s vs. Native 27B 30-step fail (92.1s).', chips: [['win', '10.5× · Solved vs. Fail'], ['slow', '1 Slow Thinking']] },
+              { src: './assets/videos/act2_27b_web_gmail.mp4', poster: './assets/videos/act2_27b_web_gmail.jpg', name: 'Gmail 32-Step', badge: '6.3×', kind: 'slow', title: 'Gmail · 4-Setting Configuration (27B vs. 27B)', desc: '27 fast steps + 4 slow thinking steps complete all 4 settings in 21.3s vs. Native 27B fail (134.7s).', chips: [['win', '6.3× · Solved vs. Fail'], ['slow', '27 Fast · 4 Thinking']] }
+            ],
+            '9b': [
+              { src: './assets/videos/act2_web_fast_figma.mp4', poster: './assets/videos/act2_web_fast_figma.jpg', name: 'Figma 14-Step', badge: '12.1×', kind: 'fast', title: 'Figma · Bulk Delete Styles (9B vs. 9B)', desc: '14 pure fast steps (4.33s, 0 slow) vs. same-base Native 9B failure (52.5s).', chips: [['win', '12.1× · Solved vs. Fail'], ['fast', '14 Fast · 0 Slow']] },
+              { src: './assets/videos/act2_web_fast_paypal.mp4', poster: './assets/videos/act2_web_fast_paypal.jpg', name: 'PayPal $750', badge: '15.0×', kind: 'fast', title: 'PayPal · $750 Transfer (9B vs. 9B)', desc: '6 pure fast steps (0.66s, 0 slow) vs. same-base Native 9B (9.93s).', chips: [['win', '15.0× Faster'], ['fast', '6 Fast · 0.66s']] },
+              { src: './assets/videos/act2_web_rescue_elation.mp4', poster: './assets/videos/act2_web_rescue_elation.jpg', name: 'Elation Form', badge: '4.2×', kind: 'slow', title: 'Elation · Form Field Check (9B vs. 9B)', desc: '1 slow thinking step (0.95s) spots the missing required field; finishes in 2.89s vs. Native 9B (12.1s).', chips: [['win', '4.2× Faster'], ['slow', '1 Slow Thinking']] },
+              { src: './assets/videos/act2_web_rescue_figma.mp4', poster: './assets/videos/act2_web_rescue_figma.jpg', name: 'Figma Layers', badge: '14.5×', kind: 'slow', title: 'Figma · Panel Recovery (9B vs. 9B)', desc: '1 slow thinking step (1.33s) routes back to Layers; finishes in 3.52s vs. Native 9B (51.1s).', chips: [['win', '14.5× Faster'], ['slow', '1 Slow Thinking']] }
+            ]
+          }
+        },
+        mobile: {
+          mat: 'portrait',
+          defaultScale: '27b',
+          scales: {
+            '27b': [
+              { src: './assets/videos/act2_27b_mob_bilibili.mp4', poster: './assets/videos/act2_27b_mob_bilibili.jpg', name: 'Bilibili Pay', badge: '16.9×', kind: 'fast', title: 'Bilibili · 14-Step Checkout Flow (27B vs. 27B)', desc: '13 pure fast steps + 1 finish check solve in 7.10s vs. Native 27B fail (120.0s).', chips: [['win', '16.9× · Solved vs. Fail'], ['fast', '13 Fast · 1 Verify']] },
+              { src: './assets/videos/act2_27b_mob_wikipedia.mp4', poster: './assets/videos/act2_27b_mob_wikipedia.jpg', name: 'Wikipedia', badge: '8.5×', kind: 'slow', title: 'Wikipedia · Search & Navigation (27B vs. 27B)', desc: '11 fast steps + 1 slow thinking step solve in 9.53s vs. Native 27B 25-step fail (80.6s).', chips: [['win', '8.5× · Solved vs. Fail'], ['slow', '1 Slow Thinking']] },
+              { src: './assets/videos/act2_27b_mob_dingtalk.mp4', poster: './assets/videos/act2_27b_mob_dingtalk.jpg', name: 'DingTalk Form', badge: '7.6×', kind: 'slow', title: 'DingTalk · Submit Approval Workflow (27B vs. 27B)', desc: '12 fast steps + 1 slow thinking step finish in 9.68s vs. Native 27B (73.4s).', chips: [['win', '7.6× Faster'], ['slow', '1 Slow Thinking']] },
+              { src: './assets/videos/act2_27b_mob_fanqie.mp4', poster: './assets/videos/act2_27b_mob_fanqie.jpg', name: 'Fanqie Filter', badge: '4.0×', kind: 'fast', title: 'Fanqie · 19-Step Short Drama Filter (27B vs. 27B)', desc: '18 pure fast steps + 1 verify solve in 13.6s vs. Native 27B fail (54.7s).', chips: [['win', '4.0× · Solved vs. Fail'], ['fast', '18 Fast · 1 Verify']] }
+            ],
+            '9b': [
+              { src: './assets/videos/act2_mob_fast_uber.mp4', poster: './assets/videos/act2_mob_fast_uber.jpg', name: 'Uber 23-Step', badge: '3.9×', kind: 'fast', title: 'Uber · 23-Step Login & Rental Blitz (9B vs. 9B)', desc: 'Full phone login, 4-digit OTP & 3-day rental in 5.24s (23 pure fast steps) vs. Native 9B fail (20.4s).', chips: [['win', '3.9× · Solved vs. Fail'], ['fast', '23 Fast · 0 Slow']] },
+              { src: './assets/videos/act2_mob_fast_bestbuy.mp4', poster: './assets/videos/act2_mob_fast_bestbuy.jpg', name: 'BestBuy 12-Step', badge: '6.4×', kind: 'fast', title: 'BestBuy · 12-Step Review (9B vs. 9B)', desc: '12 pure fast steps (2.55s, 0 slow) vs. same-base Native 9B (16.4s).', chips: [['win', '6.4× Faster'], ['fast', '12 Fast · 0 Slow']] },
+              { src: './assets/videos/act2_mob_rescue_googlebooks.mp4', poster: './assets/videos/act2_mob_rescue_googlebooks.jpg', name: 'Google Books', badge: '6.1×', kind: 'slow', title: 'Google Books · Goal Update (9B vs. 9B)', desc: '1 slow thinking step (0.66s) confirms goal toast & returns Home; finishes in 2.67s vs. Native 9B (16.2s).', chips: [['win', '6.1× Faster'], ['slow', '1 Slow Thinking']] },
+              { src: './assets/videos/act2_mob_rescue_quora.mp4', poster: './assets/videos/act2_mob_rescue_quora.jpg', name: 'Quora Tap', badge: '2.8×', kind: 'slow', title: 'Quora · Tap Correction (9B vs. 9B)', desc: '1 slow thinking step (1.34s) breaks a misclick loop; finishes in 3.95s vs. same-base Native 9B (11.0s).', chips: [['win', '2.8× Faster'], ['slow', '1 Slow Thinking']] }
+            ]
+          }
+        },
+        arcade: {
+          mat: 'dark',
+          defaultScale: '9b',
+          scales: {
+            '9b': [
+              { src: './assets/videos/act2_game_fruitblitz.mp4', poster: './assets/videos/act2_game_fruitblitz.jpg', name: 'Fruit Blitz', badge: '68:0', kind: 'win', title: 'Fruit Blitz · 68 vs. 0 (vs. Native 9B)', desc: '55 sliced, 0 dropped at 69 ms/step vs. same-base Native 9B (0 score, 16 dropped, 6,763 ms/step).', chips: [['win', '68 vs. 0 (98× faster)'], ['fast', '69 vs. 6,763 ms']] },
+              { src: './assets/videos/act2_game_whacamole.mp4', poster: './assets/videos/act2_game_whacamole.jpg', name: 'Whac-A-Mole', badge: '99:3', kind: 'win', title: 'Whac-A-Mole · 99 vs. 3 (vs. Native 9B)', desc: '69 hits (1 escaped) at 68 ms/step vs. same-base Native 9B (3 hits, 14 escaped, 1,684 ms/step).', chips: [['win', '99 vs. 3 (33× score)'], ['fast', '68 vs. 1,684 ms']] },
+              { src: './assets/videos/act2_game_breakout.mp4', poster: './assets/videos/act2_game_breakout.jpg', name: 'Neon Breakout', badge: '95:12', kind: 'win', title: 'Neon Breakout · 95 vs. 12 (vs. Native 9B)', desc: '15 bricks broken, 10/10 catches, 0 missed at 68 ms/step vs. same-base Native 9B (3 bricks, 13 missed, 555 ms/step).', chips: [['win', '95 vs. 12 (0 missed)'], ['fast', '68 vs. 555 ms']] }
+            ]
+          }
+        }
+      };
+
+      let curCat = 'skydive';
+      let curScale = '9b';
+      let curIdx = 0;
+      const hubWrap = document.getElementById('hub-video-wrap');
+      const hubVid = document.getElementById('hub-video');
+      const hubTitle = document.getElementById('hub-title');
+      const hubDesc = document.getElementById('hub-desc');
+      const hubChips = document.getElementById('hub-chips');
+      const hubDock = document.getElementById('hub-dock');
+      const hubScaleSwitch = document.getElementById('hub-scale-switch');
+      const hubStrip = document.getElementById('hub-filmstrip');
+
+      function selectHubClip(cat, idx, shouldPlay, scaleOpt) {
+        const grp = DEMO_GROUPS[cat];
+        if (!grp) return;
+        const scaleKeys = Object.keys(grp.scales);
+        let scale = scaleOpt || (cat === curCat ? curScale : grp.defaultScale);
+        if (!grp.scales[scale]) scale = grp.defaultScale || scaleKeys[0];
+
+        const clips = grp.scales[scale];
+        curCat = cat;
+        curScale = scale;
+        curIdx = ((idx % clips.length) + clips.length) % clips.length;
+        const c = clips[curIdx];
+
+        document.querySelectorAll('.tab-btn[data-cat]').forEach((b) => {
+          const on = b.dataset.cat === cat;
+          b.classList.toggle('active', on);
+          b.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+
+        if (hubScaleSwitch) {
+          const multi = scaleKeys.length > 1;
+          hubScaleSwitch.classList.toggle('hidden', !multi);
+          hubScaleSwitch.querySelectorAll('.scale-btn').forEach((sb) => {
+            const on = sb.dataset.scale === scale;
+            sb.classList.toggle('active', on);
+            sb.setAttribute('aria-selected', on ? 'true' : 'false');
+          });
+        }
+
+        hubWrap.classList.toggle('dark-mat', grp.mat === 'dark');
+        hubWrap.classList.toggle('portrait', grp.mat === 'portrait');
+
+        const srcEl = hubVid.querySelector('source');
+        if (srcEl.getAttribute('src') !== c.src) {
+          hubVid.pause();
+          hubVid.dataset.userPaused = '0';
+          hubVid.poster = c.poster;
+          srcEl.setAttribute('src', c.src);
+          hubVid.load();
+        }
+        if (shouldPlay) tryPlay(hubVid);
+
+        hubTitle.textContent = c.title;
+        hubDesc.textContent = c.desc;
+        hubChips.innerHTML = c.chips.map(([t, l]) => `<span class="pill pill-${t}">${l}</span>`).join('');
+
+        if (hubDock) hubDock.classList.toggle('cols-3', clips.length === 3);
+        hubStrip.innerHTML = clips.map((item, i) => `
+          <button type="button" class="thumb-card ${item.kind === 'slow' ? 'rescue' : ''} ${i === curIdx ? 'active' : ''}" role="option" aria-selected="${i === curIdx ? 'true' : 'false'}" data-idx="${i}">
+            <div class="thumb-frame ${grp.mat === 'dark' ? 'dark' : ''}">
+              <img src="${item.poster}" alt="${item.name}" loading="lazy" />
+            </div>
+            <div class="thumb-meta">
+              <span class="thumb-title"><i class="clip-dot ${item.kind}"></i>${item.name}</span>
+              <span class="thumb-badge">${item.badge}</span>
+            </div>
+          </button>
+        `).join('');
+
+        hubStrip.querySelectorAll('.thumb-card').forEach((btn) => {
+          btn.addEventListener('click', () => selectHubClip(curCat, parseInt(btn.dataset.idx, 10), true, curScale));
+        });
+      }
+
+      document.querySelectorAll('.tab-btn[data-cat]').forEach((btn) => {
+        btn.addEventListener('click', () => selectHubClip(btn.dataset.cat, 0, true));
+      });
+      if (hubScaleSwitch) {
+        hubScaleSwitch.querySelectorAll('.scale-btn').forEach((btn) => {
+          btn.addEventListener('click', () => selectHubClip(curCat, 0, true, btn.dataset.scale));
+        });
+      }
+      document.querySelectorAll('[data-jump-cat]').forEach((link) => {
+        link.addEventListener('click', () => selectHubClip(link.dataset.jumpCat, 0, true));
+      });
+      const prevBtn = document.getElementById('hub-prev');
+      const nextBtn = document.getElementById('hub-next');
+      if (prevBtn) prevBtn.addEventListener('click', () => selectHubClip(curCat, curIdx - 1, true, curScale));
+      if (nextBtn) nextBtn.addEventListener('click', () => selectHubClip(curCat, curIdx + 1, true, curScale));
+      selectHubClip('skydive', 0, false, '9b');
+
+      // 6. Opening N x N Wall Controls + Fullscreen HD Video Lightbox
+      const lb = document.getElementById('lightbox');
+      const lbVid = document.getElementById('lb-video');
+      const lbTitle = document.getElementById('lb-title');
+      const lbClose = document.getElementById('lb-close');
+
+      function openLightboxUrl(src, titleText, startTime) {
+        if (!src) return;
+        lbTitle.textContent = titleText || 'SkyCUA HD Video';
+        lbVid.src = src;
+        lbVid.currentTime = startTime || 0;
+        lb.classList.add('open');
+        tryPlay(lbVid);
+      }
+      function openLightbox(srcVid, titleText) {
+        if (!srcVid) return;
+        const src = srcVid.currentSrc || (srcVid.querySelector('source') && srcVid.querySelector('source').src);
+        openLightboxUrl(src, titleText, srcVid.currentTime || 0);
+      }
+      function closeLightbox() {
+        lb.classList.remove('open');
+        lbVid.pause();
+        lbVid.removeAttribute('src');
+        lbVid.load();
+      }
+      function bindExpandButtons(scope) {
+        (scope || document).querySelectorAll('[data-expand-video]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const v = document.getElementById(btn.dataset.expandVideo);
+            const tEl = btn.dataset.expandTitleEl ? document.getElementById(btn.dataset.expandTitleEl) : null;
+            openLightbox(v, tEl ? tEl.textContent : btn.dataset.expandTitle);
+          });
+        });
+      }
+      bindExpandButtons(document);
+
+      // Opening N x N Wall tiles: click -> open full recording in HD Lightbox
+      const wallGrid = document.getElementById('hero-wall-grid');
+      const wallSubTxt = document.getElementById('wall-sub-txt');
+      const wallSyncBtn = document.getElementById('wall-sync');
+      document.querySelectorAll('.wall-tile').forEach((tile) => {
+        tile.addEventListener('click', () => {
+          const v = tile.querySelector('video');
+          openLightboxUrl(tile.dataset.hdSrc, tile.dataset.hdTitle, v ? v.currentTime : 0);
+        });
+      });
+      document.querySelectorAll('[data-wall-mode]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const mode = btn.dataset.wallMode;
+          document.querySelectorAll('[data-wall-mode]').forEach((b) => b.classList.toggle('active', b === btn));
+          if (!wallGrid) return;
+          const is2x2 = mode === '2x2';
+          wallGrid.classList.toggle('mode-2x2', is2x2);
+          if (wallSubTxt) {
+            wallSubTxt.textContent = 'Hover to focus · Click for HD';
+          }
+          wallGrid.querySelectorAll('.wall-tile').forEach((tile) => {
+            const v = tile.querySelector('video');
+            if (!v) return;
+            if (is2x2 && tile.dataset.top4 !== '1') { v.pause(); }
+            else { v.dataset.userPaused = '0'; tryPlay(v); }
+          });
+        });
+      });
+      if (wallSyncBtn && wallGrid) {
+        wallSyncBtn.addEventListener('click', () => {
+          wallGrid.querySelectorAll('.wall-tile').forEach((tile) => {
+            if (wallGrid.classList.contains('mode-2x2') && tile.dataset.top4 !== '1') return;
+            const v = tile.querySelector('video');
+            if (v) {
+              try { v.currentTime = 0; } catch (e) {}
+              v.dataset.userPaused = '0';
+              tryPlay(v);
+            }
+          });
+        });
+      }
+
+      document.querySelectorAll('video.auto-video:not(.wall-video)').forEach((v) => {
+        v.addEventListener('dblclick', () => openLightbox(v, 'SkyCUA 1× Real-Time HD'));
+      });
+      lbClose.addEventListener('click', closeLightbox);
+      lb.addEventListener('click', (e) => { if (e.target === lb) closeLightbox(); });
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && lb.classList.contains('open')) closeLightbox(); });
+
+      // 7. Living Animated Figure 2 Spotlight Controller
+      const fig2Svg = document.getElementById('fig2-svg');
+      const fig2Btns = Array.from(document.querySelectorAll('[data-f2-btn]'));
+      const fig2Cols = Array.from(document.querySelectorAll('.f2-stage[data-f2]'));
+      const stageAutoBtn = document.getElementById('stage-auto-toggle');
+      const stageAutoLbl = document.getElementById('stage-auto-lbl');
+      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      const f2Order = ['all', '1', '2', '3', '4'];
+      let f2Idx = 0;
+      let f2Auto = !reducedMotion;
+      let f2Timer = null;
+
+      function setFig2Focus(val) {
+        if (!fig2Svg) return;
+        fig2Svg.setAttribute('data-focus', val);
+        fig2Btns.forEach((b) => b.classList.toggle('active', b.dataset.f2Btn === val));
+        const pos = f2Order.indexOf(val);
+        if (pos >= 0) f2Idx = pos;
+      }
+
+      function scheduleFig2Auto() {
+        clearTimeout(f2Timer);
+        if (!f2Auto) return;
+        const dur = f2Order[f2Idx] === 'all' ? 4200 : 3200;
+        f2Timer = setTimeout(() => {
+          f2Idx = (f2Idx + 1) % f2Order.length;
+          setFig2Focus(f2Order[f2Idx]);
+          scheduleFig2Auto();
+        }, dur);
+      }
+
+      function setFig2Auto(on) {
+        f2Auto = on;
+        if (stageAutoBtn) stageAutoBtn.classList.toggle('playing', on);
+        if (stageAutoLbl) stageAutoLbl.textContent = on ? 'Auto Cycle' : 'Paused';
+        scheduleFig2Auto();
+      }
+
+      fig2Btns.forEach((b) => {
+        b.addEventListener('click', () => {
+          setFig2Auto(false);
+          setFig2Focus(b.dataset.f2Btn);
+        });
+      });
+      fig2Cols.forEach((col) => {
+        col.addEventListener('click', () => {
+          setFig2Auto(false);
+          setFig2Focus(col.dataset.f2);
+        });
+      });
+      if (stageAutoBtn) stageAutoBtn.addEventListener('click', () => setFig2Auto(!f2Auto));
+      setFig2Focus('all');
+      scheduleFig2Auto();
+
+      // 8. Live 1x Single-Step Speed Race Bar
+      const raceSky = document.getElementById('race-sky');
+      const raceNat = document.getElementById('race-nat');
+      const replayRaceBtn = document.getElementById('replay-race');
+      let raceTimer = null;
+
+      function runSpeedRace() {
+        if (!raceSky || !raceNat) return;
+        raceSky.style.transition = 'none';
+        raceNat.style.transition = 'none';
+        raceSky.style.width = '0%';
+        raceNat.style.width = '0%';
+        void raceSky.offsetWidth;
+        if (reducedMotion) {
+          raceSky.style.width = '100%';
+          raceNat.style.width = '100%';
+          return;
+        }
+        // True 1x relative feel: 46.7 ms (~90ms visible zip) vs 1,684 ms (~2.4s crawl)
+        raceSky.style.transition = 'width 0.14s cubic-bezier(0.2, 0.9, 0.2, 1)';
+        raceNat.style.transition = 'width 2.5s linear';
+        requestAnimationFrame(() => {
+          raceSky.style.width = '100%';
+          raceNat.style.width = '100%';
+        });
+      }
+      if (replayRaceBtn) replayRaceBtn.addEventListener('click', runSpeedRace);
+      if ('IntersectionObserver' in window && raceSky) {
+        const rio = new IntersectionObserver((entries) => {
+          if (entries[0].isIntersecting) {
+            runSpeedRace();
+            if (!reducedMotion) {
+              raceTimer = setInterval(runSpeedRace, 4400);
+            }
+            rio.disconnect();
+          }
+        }, { threshold: 0.35 });
+        rio.observe(raceSky);
+      } else {
+        runSpeedRace();
+      }
+
+      // 8b. Results Model Scale Tabs (27B / 9B / Both) + Quadrant Interaction
+      function setResScale(target) {
+        document.querySelectorAll('[data-res-tab]').forEach((b) => {
+          const on = b.dataset.resTab === target;
+          b.classList.toggle('active', on);
+          b.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+        document.querySelectorAll('[data-res-panel]').forEach((panel) => {
+          const show = target === 'both' || panel.dataset.resPanel === target;
+          panel.classList.toggle('active', show);
+          if (show) {
+            panel.querySelectorAll('.reveal').forEach((el) => el.classList.add('in'));
+          }
+        });
+      }
+      document.querySelectorAll('[data-res-tab]').forEach((btn) => {
+        btn.addEventListener('click', () => setResScale(btn.dataset.resTab));
+      });
+
+      const quadSvg = document.getElementById('quad-svg');
+      const quadReadout = document.getElementById('quad-readout');
+      const quadDefaultTxt = 'Hover a point for exact metrics';
+      if (quadSvg && quadReadout) {
+        const qItems = Array.from(quadSvg.querySelectorAll('.quad-item'));
+        const setHot = (el) => {
+          qItems.forEach((n) => n.classList.toggle('is-hot', n === el));
+          if (el) {
+            quadSvg.classList.add('has-hover');
+            quadReadout.textContent = el.dataset.qInfo || quadDefaultTxt;
+            quadReadout.classList.remove('win', 'warn');
+            if (el.dataset.qTone) quadReadout.classList.add(el.dataset.qTone);
+          } else {
+            quadSvg.classList.remove('has-hover');
+            quadReadout.textContent = quadDefaultTxt;
+            quadReadout.classList.remove('win', 'warn');
+          }
+        };
+        qItems.forEach((el) => {
+          el.addEventListener('pointerenter', () => setHot(el));
+          el.addEventListener('mouseenter', () => setHot(el));
+          el.addEventListener('focus', () => setHot(el));
+          el.addEventListener('pointerleave', () => setHot(null));
+          el.addEventListener('mouseleave', () => setHot(null));
+          el.addEventListener('blur', () => setHot(null));
+          el.addEventListener('click', () => {
+            setHot(el);
+            if (el.dataset.qScale) setResScale(el.dataset.qScale);
+          });
+        });
+      }
+
+      // 9. Copy BibTeX
+      const copyBtn = document.getElementById('copy-bib');
+      if (copyBtn) {
+        copyBtn.addEventListener('click', async () => {
+          const txt = document.getElementById('bib-text').textContent;
+          try {
+            await navigator.clipboard.writeText(txt);
+            copyBtn.textContent = 'Copied!';
+            setTimeout(() => { copyBtn.textContent = 'Copy'; }, 1800);
+          } catch (e) {
+            copyBtn.textContent = 'Copy';
+          }
+        });
+      }
+    })();
+  </script>
+</body>
+</html>

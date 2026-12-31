@@ -1,0 +1,9 @@
+{
+  "model": "Qwen3.8-27B",
+  "stage": 4,
+  "step": 150,
+  "sha256": {
+    "config.json": "74ef41676ba5f0f8fb93e10f02af10a1dfef2d706154ad2f719725558d124767",
+    "delta.safetensors": "91da7b6bc2256f658dbbe401a0e23a2b02bc5a66292cf597c9cc928dfaf205d4"
+  }
+}

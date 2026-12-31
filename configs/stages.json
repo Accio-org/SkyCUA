@@ -1,0 +1,56 @@
+{
+  "grounding": {
+    "train": {
+      "path": "grounding/train.jsonl",
+      "sha256": "817f7705bcbda2be9e45f3fa2d316a6f315146b8647ca8bd08edc0fc10ef4bd0"
+    },
+    "validation": {
+      "path": "grounding/validation.jsonl",
+      "sha256": "27ef949c29b1da0a2594354204e66eac33855d9ec0caae3d1a78fcaac7bec16f"
+    }
+  },
+  "action": {
+    "train": {
+      "path": "action/train.jsonl",
+      "sha256": "42a3c876cea7604dcf9a7b1669a120a7fa4c32056f90259e0d873a6f3e1f0c25"
+    },
+    "validation": {
+      "path": "action/validation.jsonl",
+      "sha256": "3fd52c4cd03dd10172a4bcf42eb59dd09ae576bad34a826b9055a82d2eaba0d1"
+    }
+  },
+  "reasoning": {
+    "train": {
+      "path": "reasoning/train.jsonl",
+      "sha256": "71c6660e4913808f07a38485a8fea44bd6044cfe801c15eecb1d69a33195f196"
+    },
+    "validation": {
+      "path": "reasoning/validation.jsonl",
+      "sha256": "fc5b4bd33dc611d5bc076c1db3d5292afc0062ea8d9dc0376f1eb830859e6c84"
+    }
+  },
+  "handoff": {
+    "train": {
+      "path": "handoff/train.jsonl",
+      "sha256": "3b1fb0256a66634cc7e00e36c6a50c9684cf7d59cc7ab42c2542f951456e3526"
+    },
+    "validation": {
+      "path": "handoff/validation.jsonl",
+      "sha256": "fc5b4bd33dc611d5bc076c1db3d5292afc0062ea8d9dc0376f1eb830859e6c84"
+    }
+  },
+  "collaboration": {
+    "train": {
+      "path": "collaboration/train.jsonl",
+      "sha256": "bdd63114fab62a0e0a04866042b5e4def61ac192280162ef5b2509c8893dff24"
+    },
+    "validation": {
+      "path": "collaboration/validation.jsonl",
+      "sha256": "2ae9523093f4026fd513db580c32a2678edccff44ed7927b801352b41bef11ed"
+    },
+    "compile": {
+      "path": "collaboration/compile.jsonl",
+      "sha256": "8b53ad524d30221a35b72fa22adc66342d68ce292e977d840af904206fa26ab0"
+    }
+  }
+}

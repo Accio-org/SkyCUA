@@ -1,0 +1,1 @@
+"""SkyCUA training entry points."""

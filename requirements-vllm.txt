@@ -1,0 +1,4 @@
+-c constraints.txt
+vllm @ https://wheels.vllm.ai/3e204248f3a1adbb4cffec3672bb681529c856d9/vllm-0.36.0rc1.dev802%2Bg3e204248f-cp311-abi3-manylinux_2_28_x86_64.whl#sha256=f3e7e4f52721dbe72d3f0355acdc90f1b339f846c8f5ab2e48477785cdb16e04
+flash-linear-attention==0.6.2
+-e .[serve]

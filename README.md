@@ -8,8 +8,7 @@
 
 <p>
   <a href="https://arxiv.org/pdf/2612.48821"><img src="https://img.shields.io/badge/arXiv-2612.48821-B31B1B?style=for-the-badge&logo=arxiv&logoColor=white" alt="arXiv Paper"></a>
-  <a href="https://accio-org.github.io/SkyCUA"><img src="https://img.shields.io/badge/Project_Page-35_HD_Demos-0284C7?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Project Page"></a>
-  <a href="https://github.com/Accio-org/SkyCUA"><img src="https://img.shields.io/badge/GitHub-Accio--org%2FSkyCUA-181717?style=for-the-badge&logo=github&logoColor=white" alt="GitHub Repo"></a>
+  <a href="https://accio-org.github.io/SkyCUA"><img src="https://img.shields.io/badge/SkyCUA-Project_Page-0284C7?style=for-the-badge&logo=googlechrome&logoColor=white" alt="SkyCUA Project Page"></a>
   <a href="https://huggingface.co/collections/Accio-Lab/skycua"><img src="https://img.shields.io/badge/Hugging_Face-SkyCUA-FF9D00?style=for-the-badge&logo=huggingface&logoColor=white" alt="Hugging Face"></a>
 </p>
 

@@ -101,6 +101,8 @@ All clips play at **1&times; real-time speed**. Watch all **35 HD demos** on the
 
 ## News
 
+- **[2026-12-31]** **[SkyCUA-27B](https://huggingface.co/Accio-Lab/SkyCUA)** and **[SkyCUA-Data](https://huggingface.co/datasets/Accio-Lab/SkyCUA-Data)** are now available on Hugging Face!
+- **[2026-12-31]** Our **[GitHub repository](https://github.com/Accio-org/SkyCUA)** is now live with training, inference, and evaluation code!
 - **[2026-12-30]** Our paper **[SkyCUA: Towards Real-Time Computer-Use Agents](https://arxiv.org/pdf/2612.48821)** is now released on arXiv (`arXiv:2612.48821`)!
 
 ---

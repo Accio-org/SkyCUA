@@ -7,15 +7,30 @@ def require_vllm():
     return LLM, SamplingParams
 
 
+def _is_rocm():
+    try:
+        import torch
+        return getattr(torch.version, "hip", None) is not None
+    except ImportError:
+        return False
+
+
 def graph_options():
-    return dict(
+    # ROCm's ViT SDPA wrapper calls cu_seqlens.tolist(), which fails during
+    # CUDA/HIP graph capture. Disable mm-encoder capture by default on ROCm
+    # while keeping full/piecewise decoder graphs enabled.
+    override = os.getenv("SKYCUA_ENCODER_GRAPH")
+    encoder_graph = (not _is_rocm()) if override is None else override == "1"
+    opts = dict(
         mode=3, cudagraph_mode="FULL_AND_PIECEWISE",
-        cudagraph_mm_encoder=True,
-        encoder_cudagraph_token_budgets=[2040],
-        encoder_cudagraph_max_vision_items_per_batch=1,
+        cudagraph_mm_encoder=encoder_graph,
         max_prefill_cudagraph_capture_tokens=4096,
         prefill_cudagraph_capture_token_sizes=[512, 1024, 1280, 1536, 2048, 2560, 3072, 3584, 4096],
     )
+    if encoder_graph:
+        opts["encoder_cudagraph_token_budgets"] = [2040]
+        opts["encoder_cudagraph_max_vision_items_per_batch"] = 1
+    return opts
 
 
 def accelerator_info(fast, options, *, moe=False, runtime=None):

@@ -50,7 +50,8 @@ class Qwen35Fast(GraphPool):
                               processor_resize=True)
         self.conv_enabled = self.cfg.prefix_bidir and bind_gdn(model.language_model.layers, self.device)
         self.gdn_fused = self.cfg.prefix_bidir and any(
-            layer.linear_attn.delta_rules[0].__module__.startswith("fla.")
+            (layer.linear_attn.delta_rules[0].__module__.startswith(("fla.", "vllm.third_party.flash_linear_attention"))
+             or getattr(layer.linear_attn.delta_rules[0], "_skycua_fused_gdn", False))
             for layer in model.language_model.layers if hasattr(layer, "linear_attn")
         )
         if self.cfg.prefix_bidir and self.device.type == "cuda":

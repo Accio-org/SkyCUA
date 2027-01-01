@@ -21,6 +21,7 @@ def main():
     p.add_argument("--max-queue", type=int, default=64)
     p.add_argument("--max-num-seqs", type=int, default=16, help="Concurrent sequences per separate slow worker")
     p.add_argument("--entropy-threshold", type=float, default=0.8)
+    p.add_argument("--max-graphs", type=int, default=int(os.environ.get("SKYCUA_MAX_GRAPHS", "0")))
     args = p.parse_args()
     if not 1 <= args.port <= 65535:
         p.error("Port out of range")
@@ -31,16 +32,16 @@ def main():
     os.environ.setdefault("VLLM_LOGGING_LEVEL","ERROR")
     from .server import serve, parse_gpus
     from .identity import native_format
+    from ..bundle import policy_weights, resolve_model
     if args.model is not None:
         if args.base or args.delta:
             p.error("Use --model alone for a complete model")
-        from ..bundle import resolve_model
         base, delta = resolve_model(args.model.resolve())
     else:
         if not args.base or not args.delta:
             p.error("Supply --model, or both --base and --delta for training checkpoints")
         base, delta = args.base.resolve(), args.delta.resolve()
-        for f in (base/"config.json", delta/"config.json", delta/"delta.safetensors"):
+        for f in (base/"config.json", delta/"config.json", policy_weights(delta)):
             if not f.is_file():
                 p.error(f"Missing {f.name} in the supplied local directories")
     native_format(base)
@@ -66,9 +67,9 @@ def main():
         options = dict(backend="hf", gpus=fast)
     elif slow:
         options = dict(backend="vllm_split", fast_gpus=fast, slow_gpus=slow,
-                       max_num_seqs=args.max_num_seqs, max_graphs=0)
+                       max_num_seqs=args.max_num_seqs, max_graphs=args.max_graphs)
     else:
-        options = dict(backend="vllm_unified", gpus=fast, max_graphs=0)
+        options = dict(backend="vllm_unified", gpus=fast, max_graphs=args.max_graphs)
     print(f"Starting SkyCUA with {backend}", flush=True)
     serve(str(base), str(delta), host=args.host, port=args.port, max_queue=args.max_queue,
           entropy_threshold=args.entropy_threshold, max_model_len=args.max_model_len,

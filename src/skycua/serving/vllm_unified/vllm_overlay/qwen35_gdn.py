@@ -146,6 +146,36 @@ def delta_rules(device):
             return chunk_gated_delta_rule, fused_recurrent_gated_delta_rule
         except (ImportError, OSError):
             pass
+        try:
+            from vllm.third_party.flash_linear_attention.ops import (
+                chunk_gated_delta_rule as _vllm_chunk,
+                fused_recurrent_gated_delta_rule as _vllm_recurrent,
+            )
+
+            def _chunk_rule(q, k, v, *, g, beta, initial_state=None, output_final_state=True,
+                            use_qk_l2norm_in_kernel=True):
+                return _vllm_chunk(
+                    q, k, v, g=g, beta=beta,
+                    initial_state=initial_state,
+                    output_final_state=output_final_state,
+                    use_qk_l2norm_in_kernel=use_qk_l2norm_in_kernel,
+                )
+
+            def _recurrent_rule(q, k, v, *, g, beta, initial_state=None, output_final_state=True,
+                                use_qk_l2norm_in_kernel=True):
+                state = initial_state.clone() if initial_state is not None else None
+                return _vllm_recurrent(
+                    q, k, v, g=g, beta=beta,
+                    initial_state=state,
+                    inplace_final_state=True,
+                    use_qk_l2norm_in_kernel=use_qk_l2norm_in_kernel,
+                )
+
+            _chunk_rule._skycua_fused_gdn = True
+            _recurrent_rule._skycua_fused_gdn = True
+            return _chunk_rule, _recurrent_rule
+        except (ImportError, OSError):
+            pass
     from transformers.models.qwen3_5 import modeling_qwen3_5 as hf
 
     def reference(rule):

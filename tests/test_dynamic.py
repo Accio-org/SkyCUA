@@ -1,5 +1,6 @@
 from io import BytesIO
 from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pytest
 from PIL import Image
@@ -8,6 +9,7 @@ from skycua.serving.types import ActionPlan, AtomicAction, ActResult, RouteInfo
 from skycua.serving.wire import encode_request
 from tools.evaluate_dynamic import run_episode
 from tools.dynamic import environments
+from tools.dynamic.actions import BrowserExecutor
 from tools.dynamic.desktop import Desktop
 from tools.dynamic.scale import evaluation_params
 
@@ -35,6 +37,16 @@ def test_single_step_handoff():
     assert len(requests[-1].history_frames) == 9
     assert requests[-1].routing.sticky_remaining == 0
     assert len(actions) == 12
+
+
+def test_click_uses_cursor_after_initial_scroll():
+    mouse = Mock()
+    page = SimpleNamespace(mouse=mouse, viewport_size={"width": 800, "height": 600})
+    executor = BrowserExecutor(page, settle_ms=0)
+    executor.execute(AtomicAction("scroll", direction="down"))
+    executor.execute(AtomicAction("click"))
+    mouse.move.assert_called_once_with(400, 300)
+    mouse.click.assert_called_once_with(400, 300, button="left", click_count=1)
 
 
 def test_desktop_dispatch():

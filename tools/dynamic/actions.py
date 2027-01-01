@@ -188,8 +188,8 @@ class BrowserExecutor:
                 finally:
                     yield p.mouse.up(button=button)
             elif k in ("scroll", "swipe"):
-                xy = pos or self.state.get("cursor", (w//2, h//2))
-                yield p.mouse.move(*xy)
+                pos = pos or self.state.get("cursor", (w//2, h//2))
+                yield p.mouse.move(*pos)
                 n = a.amount if a.amount is not None else 3
                 dx, dy = (n*self.scroll_unit,)*2 if self.scroll_unit is not None else ((2*w//3, 2*h//3) if n else (0, 0))
                 delta = {"up": (0,-dy), "down": (0,dy), "left": (-dx,0), "right": (dx,0)}

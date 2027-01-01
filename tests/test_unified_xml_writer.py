@@ -8,7 +8,7 @@ from PIL import Image
 from skycua import native_protocol as n
 from skycua.agent_venus_protocol import SYSTEM, TOOLS, parse_turn
 from skycua.native_checkpoint import xml_signature
-from skycua.prompt_compiler import load_processor
+from skycua.prompt_compiler import cap_history, load_processor
 from skycua.unified_actions import UnifiedAction
 from skycua.unified_agent import UnifiedAgent
 from scripts.launch import manifests, validate_data
@@ -162,3 +162,10 @@ def test_real_three_frame_teacher_parity():
                                         row=row, processor=processor, config=config)
         assert tp is not None and len(tp.image_grid_thw) == 3
         assert tp.boundary_pos == tp.input_ids.size(1) - 1
+
+
+def test_cap_history_rejects_max_pixels_below_patch_grid():
+    images = [Image.new("RGB", (800, 600)), Image.new("RGB", (800, 600))]
+    with pytest.raises(ValueError, match="below processor minimum"):
+        cap_history(images, 589824, 512, 1)
+    assert cap_history(images, 589824, 1024, 1)[0].size == (32, 32)

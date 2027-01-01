@@ -54,9 +54,9 @@ def cap_history(images, cap, max_pixels, min_pixels, *, cache=None):
     """Fit context to the Qwen merged patch grid, avoiding resize-rounding overshoot."""
     if cap is None:
         return images
-    if cap < max(1024, min_pixels):
-        raise ValueError("History cap below processor minimum")
     limit = min(cap, max_pixels)
+    if limit < max(1024, min_pixels):
+        raise ValueError("History cap below processor minimum")
     result = []
     for image in images[:-1]:
         w, h = image.size

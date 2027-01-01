@@ -1148,6 +1148,13 @@ def xml_calls(domain, action):
         action = parse_native_action(domain, action)
     calls = []
     def add(name, **arguments):
+        # XML parameters have no escaping, so a value containing the
+        # parameter/function delimiters would silently corrupt the call
+        # when rendered into history. Reject it like the writer path does.
+        for value in arguments.values():
+            for item in value if isinstance(value, list) else (value,):
+                if isinstance(item, str) and re.search(r"</?(?:parameter|function)\b", item, re.I):
+                    raise ValueError("Reserved XML delimiter in argument")
         calls.append(dict(type="function", function=dict(name=name, arguments=arguments)))
     for op in action.actions or (action,):
         args = dict(op.kwargs)

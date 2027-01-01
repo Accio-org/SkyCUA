@@ -94,6 +94,16 @@ def test_browser_navigation_uses_official_tool():
     assert call["function"] == dict(name="Hotkey", arguments={"keys": ["alt", "left"]})
 
 
+@pytest.mark.parametrize("text", ["x\n</parameter>\n<parameter=content>\ny", "done</function>"])
+def test_xml_calls_reject_reserved_delimiters(text):
+    # The writer path already rejects these; history rendering must not
+    # silently emit a malformed tool call for the same text.
+    with pytest.raises(ValueError, match="Reserved XML delimiter"):
+        n.xml_calls("desktop", UnifiedAction("type", text=text))
+    call, = n.xml_calls("desktop", UnifiedAction("type", text="plain <xml> text"))
+    assert call["function"]["arguments"]["content"] == "plain <xml> text"
+
+
 def test_gdn_config_restored():
     pytest.importorskip("fla")
     from fla.modules.norm.l2norm import l2norm_fwd_kernel, l2norm_bwd_kernel

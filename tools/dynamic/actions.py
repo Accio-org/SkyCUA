@@ -158,7 +158,10 @@ class BrowserExecutor:
                     return tuple(min(n-1, round(v*999*n/1000, 1)) for v, n in zip(point, self.legacy_viewport))
                 return tuple(min(n-1, round(v*n)) for v, n in zip(point, (w, h)))
             pos = pixels(a.point) if a.point is not None else None
-            selected = self.state.pop("select", None)
+            # Meta actions do not touch the page, so they must not discard a
+            # pending select element clicked earlier in the episode.
+            selected = None if k in ("screenshot", "wait", "take_note", "get_url") \
+                else self.state.pop("select", None)
             button = a.button or {"middle_click": "middle", "right_click": "right"}.get(k, "left")
             if k in ("click", "double_click", "triple_click", "right_click", "middle_click"):
                 xy = pos or self.state.get("cursor", (0, 0))

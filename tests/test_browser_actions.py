@@ -1,6 +1,11 @@
+from types import SimpleNamespace
+from unittest.mock import Mock
+
 import pytest
 
+from skycua.serving.types import AtomicAction
 from skycua.unified_actions import UnifiedAction, from_platform, to_platform, translate_webarena_action
+from tools.dynamic.actions import BrowserExecutor, UnsupportedAction
 
 
 @pytest.mark.parametrize("command", [
@@ -30,3 +35,32 @@ def test_focused_typing_flags():
     assert from_platform("webarena", 'type_focused(text="value", enter=true)') == expected
     with pytest.raises(ValueError):
         from_platform("webarena", 'type_focused("value", text="duplicate")')
+
+
+def _select_executor():
+    def evaluate(script, arg=None):
+        if "selectedIndex" not in script:
+            return {"id": "sel-1", "options": [{"text": "A", "value": "a"},
+                                               {"text": "B", "value": "b"}]}
+        return "B"
+    page = SimpleNamespace(mouse=Mock(), keyboard=Mock(), evaluate=Mock(side_effect=evaluate),
+                           wait_for_timeout=Mock(), viewport_size={"width": 800, "height": 600},
+                           url="https://example.com/")
+    return BrowserExecutor(page, allow_select=True, allow_get_url=True, settle_ms=0)
+
+
+@pytest.mark.parametrize("meta", ["screenshot", "wait", "take_note", "get_url"])
+def test_meta_action_keeps_pending_select(meta):
+    executor = _select_executor()
+    executor.execute(AtomicAction("click", point=(0.5, 0.5)))
+    executor.execute(AtomicAction(meta, text="note"))
+    executor.execute(AtomicAction("select_option", index=1))
+    assert executor.feedback == "Selected option: B"
+
+
+def test_page_action_discards_pending_select():
+    executor = _select_executor()
+    executor.execute(AtomicAction("click", point=(0.5, 0.5)))
+    executor.execute(AtomicAction("hover", point=(0.1, 0.1)))
+    with pytest.raises(UnsupportedAction):
+        executor.execute(AtomicAction("select_option", index=1))

@@ -2,6 +2,7 @@
 from dataclasses import replace
 import hashlib
 import json
+import os
 from pathlib import Path
 
 from . import native_protocol as protocol
@@ -123,6 +124,26 @@ def signatures(base, directory, metadata):
     return result
 
 
+def _check_quantized_backbone_layout(base: Path, model_cfg: dict) -> bool:
+    """Return True if base is an explicitly opted-in quantized derivative matching architecture."""
+    if os.getenv("SKYCUA_ALLOW_QUANTIZED_BACKBONE", "0") != "1":
+        return False
+    cfg_path = base / "config.json"
+    if not cfg_path.is_file():
+        return False
+    base_cfg = json.loads(cfg_path.read_text())
+    if "quantization_config" not in base_cfg:
+        return False
+    text = base_cfg.get("text_config", {})
+    if (
+        base_cfg.get("model_type") != model_cfg.get("backbone_type")
+        or text.get("hidden_size") != model_cfg.get("hidden_size")
+        or tuple(text.get("layer_types", ())) != tuple(model_cfg.get("layer_types", ()))
+    ):
+        raise ValueError("Quantized backbone architecture does not match checkpoint layout")
+    return True
+
+
 def verify_checkpoint(base, directory, *, format_version, system_prompt_variant="compact", native_system_prompt_variant="full", action_version=None):
     metadata = json.loads((Path(directory)/"config.json").read_text())
     config = metadata["model"]
@@ -136,7 +157,11 @@ def verify_checkpoint(base, directory, *, format_version, system_prompt_variant=
             or action_version is not None and config.get("action_version") != action_version
             or not isinstance(actual, dict) or set(actual) != set(DOMAINS)):
         raise ValueError("Missing or incompatible checkpoint format signature")
+    quantized_ok = _check_quantized_backbone_layout(Path(base), config)
     expected = signatures(base, directory, metadata)
     for domain, signature in expected.items():
+        if quantized_ok:
+            # config.json carries quantization_config; still verify policy weights, tokenizer, template, and prompts.
+            signature = replace(signature, base_model=actual[domain]["base_model"])
         require_format_signature(signature, actual[domain])
     return expected

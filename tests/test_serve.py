@@ -109,3 +109,107 @@ def test_prefix_cache_override(monkeypatch):
     assert not prefix_cache_enabled(verified=True)
     monkeypatch.setenv("SKYCUA_PREFIX_CACHE", "1")
     assert prefix_cache_enabled(verified=False)
+
+
+def test_quantized_shared_projection_and_peft_lora():
+    import torch
+    from peft import LoraConfig, get_peft_model
+    from skycua.serving.vllm_unified.vllm_overlay.qwen35_adapters import (
+        _SharedProjRunner,
+        _VllmQuantLinear,
+    )
+
+    class FakeQuantMethod:
+        def __init__(self):
+            self.calls = 0
+
+        def apply(self, mod, x):
+            self.calls += 1
+            return x @ mod.w.T
+
+    class FakeVllmLinear:
+        def __init__(self, k, n):
+            self.w = torch.randn(n, k, dtype=torch.bfloat16)
+            self.quant_method = FakeQuantMethod()
+
+    vllm_qkv = FakeVllmLinear(64, 96)
+    runner = _SharedProjRunner(vllm_qkv, 96, 3)
+    q = _VllmQuantLinear(runner, 0, 32, 64, 32, torch.device("cpu"), torch.bfloat16)
+    k = _VllmQuantLinear(runner, 32, 64, 64, 32, torch.device("cpu"), torch.bfloat16)
+    v = _VllmQuantLinear(runner, 64, 96, 64, 32, torch.device("cpu"), torch.bfloat16)
+
+    x = torch.randn(1, 5, 64, dtype=torch.bfloat16)
+    oq, ok, ov = q(x), k(x), v(x)
+    assert vllm_qkv.quant_method.calls == 1
+    assert torch.allclose(torch.cat([oq, ok, ov], dim=-1), x @ vllm_qkv.w.T)
+    assert oq.is_contiguous() and ok.is_contiguous() and ov.is_contiguous()
+    assert runner._out is None
+
+    # Verify PEFT LoRA wraps _VllmQuantLinear as nn.Linear with zero-byte dummy weight.
+    class TinyAttn(torch.nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.q_proj = q
+            self.k_proj = k
+            self.v_proj = v
+
+    wrapped = get_peft_model(TinyAttn(), LoraConfig(r=4, lora_alpha=8, target_modules=["q_proj", "k_proj", "v_proj"]))
+    out = wrapped.base_model.model.q_proj(x)
+    assert out.shape == (1, 5, 32)
+
+
+def test_quantized_backbone_checkpoint_verification(tmp_path, monkeypatch):
+    from skycua import native_checkpoint as nc
+
+    base = tmp_path / "base"
+    delta = tmp_path / "delta"
+    base.mkdir()
+    delta.mkdir()
+    layer_types = ["linear_attention", "full_attention"]
+    orig_cfg = {
+        "model_type": "qwen3_5",
+        "text_config": {"hidden_size": 64, "num_hidden_layers": 2, "layer_types": layer_types},
+    }
+    (base / "config.json").write_text(json.dumps(orig_cfg))
+    (base / "preprocessor_config.json").write_text("{}")
+    (base / "chat_template.jinja").write_text("{{ messages }}")
+    (base / "tokenizer.json").write_text("{}")
+    (base / "tokenizer_config.json").write_text("{}")
+    (delta / "model.safetensors").write_bytes(b"policy-weights")
+    meta = {
+        "version": 3,
+        "model": {
+            "backbone_type": "qwen3_5",
+            "hidden_size": 64,
+            "layer_types": layer_types,
+            "format_version": "qwen38_tool_v1",
+            "fast_system_prompt_variant": "compact",
+            "native_system_prompt_variant": "full",
+            "action_version": 4,
+            "num_latent_slots": 8,
+            "prefix_bidir": True,
+            "slow_plan_handoff": True,
+            "max_images": 10,
+            "far_history_max_pixels": 131072,
+            "recent_history_frames": 1,
+        },
+    }
+    sigs = nc.signatures(base, delta, meta)
+    meta["format_signature"] = {k: v.to_dict() for k, v in sigs.items()}
+    (delta / "config.json").write_text(json.dumps(meta))
+
+    # Add quantization_config to base config.json: strict default must reject.
+    quant_cfg = dict(orig_cfg, quantization_config={"quant_method": "compressed-tensors"})
+    (base / "config.json").write_text(json.dumps(quant_cfg))
+    monkeypatch.delenv("SKYCUA_ALLOW_QUANTIZED_BACKBONE", raising=False)
+    with pytest.raises(ValueError):
+        nc.verify_checkpoint(base, delta, format_version="qwen38_tool_v1")
+
+    # Explicit opt-in accepts matching architecture while still verifying policy & tokenizer.
+    monkeypatch.setenv("SKYCUA_ALLOW_QUANTIZED_BACKBONE", "1")
+    nc.verify_checkpoint(base, delta, format_version="qwen38_tool_v1")
+
+    # Tampering with policy weights must still fail even with opt-in enabled.
+    (delta / "model.safetensors").write_bytes(b"tampered")
+    with pytest.raises(ValueError):
+        nc.verify_checkpoint(base, delta, format_version="qwen38_tool_v1")

@@ -34,7 +34,9 @@ class Qwen35Backend:
         LLM, self.sampling = require_vllm()
         from .vllm_overlay.qwen35_fast import Qwen35Fast
 
-        cfg = json.loads((Path(model) / "config.json").read_text()).get("text_config", {})
+        model_cfg = json.loads((Path(model) / "config.json").read_text())
+        cfg = model_cfg.get("text_config", {})
+        is_quantized = "quantization_config" in model_cfg
         # Only the two replayed dense configurations used FP8 KV. Leave
         # other cache dtypes opt-in until separately checked.
         shape = (cfg.get("num_hidden_layers"), cfg.get("hidden_size"))
@@ -51,9 +53,14 @@ class Qwen35Backend:
             "compilation_config": dict(graph_options(), decode_cudagraph_capture_request_sizes=[1]),
         }
         options.update(llm_options or {})
+        allow_quant = os.getenv("SKYCUA_ALLOW_QUANTIZED_BACKBONE", "0") == "1"
+        wants_quant = is_quantized or bool(options.get("quantization") or options.get("quantization_config"))
         if (options.get("kv_cache_dtype") not in ("auto", "bfloat16", "fp8")
-                or options.get("quantization") or options.get("quantization_config")):
-            raise ValueError("Expected dense BF16 weights and auto, BF16 or FP8 KV")
+                or (wants_quant and not allow_quant)):
+            raise ValueError(
+                "Expected dense BF16 weights (or quantized backbone with SKYCUA_ALLOW_QUANTIZED_BACKBONE=1) "
+                "and auto, BF16 or FP8 KV"
+            )
         if options.get("tensor_parallel_size", 1) != 1 or options.get("pipeline_parallel_size", 1) != 1:
             raise ValueError("Qwen35Backend requires one local rank")
         self.max_model_len = options["max_model_len"]

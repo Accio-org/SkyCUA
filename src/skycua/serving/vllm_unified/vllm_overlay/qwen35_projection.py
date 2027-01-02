@@ -1,5 +1,6 @@
 """Row-independent reductions for the private prefill's narrow projections."""
 
+import os
 from types import MethodType
 
 import torch
@@ -70,13 +71,38 @@ def _adapter(self, x, *args, **kwargs):
     return base
 
 
+def _adapter_bf16(self, x, *args, **kwargs):
+    # Opt-in BF16 LoRA: eliminates x.float(), FP32 SGEMM, delta alloc, and _add_adapter launch.
+    if (args or kwargs or self.training or not torch.is_inference_mode_enabled()
+            or not x.is_cuda or x.dtype != torch.bfloat16 or self.disable_adapters
+            or self.merged or self.active_adapters != ["default"]):
+        return self.original_forward(x, *args, **kwargs)
+    base = self.base_layer(x)
+    h = F.linear(x, self._lora_a_bf16)
+    base.view(-1, base.shape[-1]).addmm_(h.view(-1, h.shape[-1]), self._lora_b_bf16_t)
+    return base
+
+
 def bind_adapters(layers):
     from peft.tuners.lora.layer import Linear
 
+    use_bf16 = os.getenv("SKYCUA_BF16_LORA", "0") == "1"
     for module in layers.modules():
         if (isinstance(module, Linear) and "default" in module.lora_A
-                and module.lora_A["default"].weight.dtype == torch.float32
-                and module.lora_B["default"].weight.dtype == torch.float32
+                and module.lora_A["default"].weight.dtype in (torch.float32, torch.bfloat16)
+                and module.lora_B["default"].weight.dtype in (torch.float32, torch.bfloat16)
                 and "default" not in module.lora_variant):
             module.original_forward = module.forward
-            module.forward = MethodType(_adapter, module)
+            if use_bf16:
+                a_bf16 = module.lora_A["default"].weight.detach().to(torch.bfloat16).contiguous()
+                b_scaled_t = (
+                    module.lora_B["default"].weight.detach().float() * module.scaling["default"]
+                ).to(torch.bfloat16).T.contiguous()
+                module.lora_A["default"].weight.data = a_bf16
+                module.lora_B["default"].weight.data = b_scaled_t.T
+                module.scaling["default"] = 1.0
+                module._lora_a_bf16 = a_bf16
+                module._lora_b_bf16_t = b_scaled_t
+                module.forward = MethodType(_adapter_bf16, module)
+            else:
+                module.forward = MethodType(_adapter, module)

@@ -446,7 +446,7 @@ def create_app(workers=(), *, model=None, delta=None, backend="hf", max_queue=No
 
 def split_groups(delta, fast_gpus, slow_gpus, fast_backend, tp, slow_tp):
     if not delta or not fast_gpus or not slow_gpus:
-        raise ValueError("vllm_split requires --delta, --fast-gpus and --slow-gpus")
+        raise ValueError("vllm_split requires --delta, --fast and --slow")
     if fast_backend not in ("hf", "vllm_unified"):
         raise ValueError("Expected --fast-backend hf or vllm_unified")
     if tp != 1:
@@ -454,7 +454,7 @@ def split_groups(delta, fast_gpus, slow_gpus, fast_backend, tp, slow_tp):
     fast = gpu_groups(fast_gpus)
     slow = gpu_groups(slow_gpus, slow_tp)
     if set(fast).intersection(parse_gpus(slow_gpus)):
-        raise ValueError("--fast-gpus and --slow-gpus must be disjoint")
+        raise ValueError("--fast and --slow must be disjoint")
     return fast, slow
 
 
@@ -536,7 +536,7 @@ def serve(
         from importlib.util import find_spec
 
         if find_spec("vllm") is None:
-            raise ImportError("Install a compatible vLLM build or select --backend hf")
+            raise ImportError("Install a compatible vLLM build or select --backend transformers")
     if (
         max_queue is not None and max_queue < 0
         or not 0 <= entropy_threshold <= 1

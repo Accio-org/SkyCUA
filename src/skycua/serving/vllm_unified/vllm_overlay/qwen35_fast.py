@@ -55,8 +55,10 @@ class Qwen35Fast(GraphPool):
         )
         if self.cfg.prefix_bidir and self.device.type == "cuda":
             from .qwen35_projection import bind_adapters
+            from .qwen35_fast_ops import bind_fast_ops
 
             bind_adapters(model.language_model.layers)
+            bind_fast_ops(model.language_model)
         self.writer = WriterGraph.create(self.agent) if self.cfg.prefix_bidir and max_graphs else None
         self._seen = OrderedDict()
         self.observer = None

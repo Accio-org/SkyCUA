@@ -109,3 +109,137 @@ def test_prefix_cache_override(monkeypatch):
     assert not prefix_cache_enabled(verified=True)
     monkeypatch.setenv("SKYCUA_PREFIX_CACHE", "1")
     assert prefix_cache_enabled(verified=False)
+
+
+def test_bind_adapters_bf16_opt_in(monkeypatch):
+    import torch
+    from peft import LoraConfig, get_peft_model
+    from skycua.serving.vllm_unified.vllm_overlay.qwen35_projection import bind_adapters
+
+    class TinyBlock(torch.nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.proj = torch.nn.Linear(32, 64, bias=False, dtype=torch.bfloat16)
+
+        def forward(self, x):
+            return self.proj(x)
+
+    # Default keeps FP32 LoRA weights intact.
+    monkeypatch.delenv("SKYCUA_BF16_LORA", raising=False)
+    m_fp32 = get_peft_model(TinyBlock(), LoraConfig(r=4, lora_alpha=8, target_modules=["proj"]))
+    bind_adapters(m_fp32)
+    layer = m_fp32.base_model.model.proj
+    assert layer.lora_A["default"].weight.dtype == torch.float32
+    assert not hasattr(layer, "_lora_a_bf16")
+
+    # Opt-in SKYCUA_BF16_LORA=1 converts adapters to BF16 and avoids double-scaling on fallback.
+    monkeypatch.setenv("SKYCUA_BF16_LORA", "1")
+    m_bf16 = get_peft_model(TinyBlock(), LoraConfig(r=4, lora_alpha=8, target_modules=["proj"]))
+    torch.nn.init.normal_(m_bf16.base_model.model.proj.lora_B["default"].weight, std=0.02)
+    x = torch.randn(2, 5, 32, dtype=torch.bfloat16)
+    ref = m_bf16(x)
+    bind_adapters(m_bf16)
+    layer_b = m_bf16.base_model.model.proj
+    assert layer_b.lora_A["default"].weight.dtype == torch.bfloat16
+    assert hasattr(layer_b, "_lora_a_bf16")
+    assert layer_b.scaling["default"] == 1.0
+    out_fallback = m_bf16(x)  # CPU path exercises original_forward fallback
+    assert torch.allclose(out_fallback, ref, atol=2e-2, rtol=2e-2)
+
+
+def test_fast_ops_binding_and_gpu_parity(monkeypatch):
+    import torch
+    from peft import LoraConfig, get_peft_model
+    from skycua.serving.vllm_unified.vllm_overlay.qwen35_fast_ops import (
+        bind_fast_ops,
+        fused_silu_and_mul,
+    )
+    from skycua.serving.vllm_unified.vllm_overlay.qwen35_projection import bind_adapters
+
+    class Qwen3_5RMSNorm(torch.nn.Module):
+        def __init__(self, dim, eps=1e-6):
+            super().__init__()
+            self.eps = eps
+            self.weight = torch.nn.Parameter(torch.randn(dim, dtype=torch.bfloat16) * 0.1)
+
+        def forward(self, x):
+            x_f = x.float()
+            out = x_f * torch.rsqrt(x_f.pow(2).mean(-1, keepdim=True) + self.eps)
+            return (out * (1.0 + self.weight.float())).to(x.dtype)
+
+    class Qwen3_5RMSNormGated(torch.nn.Module):
+        def __init__(self, dim, eps=1e-6):
+            super().__init__()
+            self.weight = torch.nn.Parameter(torch.ones(dim, dtype=torch.bfloat16))
+            self.variance_epsilon = eps
+            self.activation = "silu"
+
+        def forward(self, hidden_states, gate):
+            h = hidden_states.float()
+            h = h * torch.rsqrt(h.pow(2).mean(-1, keepdim=True) + self.variance_epsilon)
+            h = (h * self.weight.float()).to(hidden_states.dtype)
+            return (h.float() * torch.nn.functional.silu(gate.float())).to(hidden_states.dtype)
+
+    class TinyMLP(torch.nn.Module):
+        def __init__(self, k, d, device):
+            super().__init__()
+            merged = torch.randn(2 * d, k, dtype=torch.bfloat16, device=device) * 0.05
+            self.gate_proj = torch.nn.Linear(k, d, bias=False, dtype=torch.bfloat16, device=device)
+            self.up_proj = torch.nn.Linear(k, d, bias=False, dtype=torch.bfloat16, device=device)
+            self.gate_proj.weight = torch.nn.Parameter(merged[:d])
+            self.up_proj.weight = torch.nn.Parameter(merged[d:])
+            self.down_proj = torch.nn.Linear(d, k, bias=False, dtype=torch.bfloat16, device=device)
+
+        def forward(self, x):
+            return self.down_proj(torch.nn.functional.silu(self.gate_proj(x)) * self.up_proj(x))
+
+    class TinyLM(torch.nn.Module):
+        def __init__(self, k=64, d=128, device="cpu"):
+            super().__init__()
+            layer = torch.nn.Module()
+            layer.norm = Qwen3_5RMSNorm(k).to(device)
+            layer.gated = Qwen3_5RMSNormGated(k).to(device)
+            layer.mlp = TinyMLP(k, d, device)
+            self.layers = torch.nn.ModuleList([layer])
+
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    torch.manual_seed(0)
+    for bf16_lora in ("0", "1"):
+        monkeypatch.setenv("SKYCUA_BF16_LORA", bf16_lora)
+        monkeypatch.setenv("SKYCUA_FAST_OPS", "1")
+        lm = TinyLM(device=device)
+        lm = get_peft_model(
+            lm, LoraConfig(r=4, lora_alpha=8, target_modules=["gate_proj", "up_proj", "down_proj"])
+        ).base_model.model.eval()
+        for m in lm.modules():
+            if hasattr(m, "lora_B") and "default" in m.lora_B:
+                torch.nn.init.normal_(m.lora_B["default"].weight, std=0.05)
+
+        x = torch.randn(2, 17, 64, dtype=torch.bfloat16, device=device)
+        g = torch.randn(2, 17, 64, dtype=torch.bfloat16, device=device)
+        with torch.inference_mode():
+            ref_norm = lm.layers[0].norm(x)
+            ref_gated = lm.layers[0].gated(x.clone(), g)
+            ref_mlp = lm.layers[0].mlp(x)
+
+        bind_adapters(lm.layers)
+        counts = bind_fast_ops(lm)
+        assert counts["fused_mlp"] == 1
+        if device.type == "cuda":
+            assert counts["rms_norm"] == 1
+            assert counts["rms_norm_gated"] == 1
+
+        with torch.inference_mode():
+            got_norm = lm.layers[0].norm(x)
+            got_gated = lm.layers[0].gated(x.clone(), g)
+            got_mlp = lm.layers[0].mlp(x)
+
+        assert torch.allclose(got_norm, ref_norm, atol=5e-2, rtol=2e-2)
+        assert torch.allclose(got_gated, ref_gated, atol=5e-2, rtol=2e-2)
+        assert torch.allclose(got_mlp, ref_mlp, atol=2e-2, rtol=2e-2)
+
+    if device.type == "cuda":
+        full = torch.randn(37, 256, dtype=torch.bfloat16, device=device)
+        ref = torch.nn.functional.silu(full[:, :128]) * full[:, 128:]
+        got = fused_silu_and_mul(full)
+        assert torch.allclose(got, ref, atol=2e-2, rtol=2e-2)
